@@ -578,6 +578,10 @@ npm run normalize:releases
 
 ## Recent Updates
 
+### 2026-12-03 — Repo-native Codex team
+
+The [Command Center agent team guide](docs/agent-team/README.md#start-here-first) provides repo roles, read-only audit and implementation runbooks, and separate-session handoffs. The [root AGENTS.md](AGENTS.md) records architecture, ownership, local checks, and the definition of done.
+
 ### 2026-12-03 — Google Drive snapshot recovery
 
 The local Drive sync command and admin restore picker share the backup writer's naming rule and support backups saved to My Drive root. Local sync loads Drive settings independently of Prisma, verifies the download, and replaces its output only after validating a database snapshot. A recorded file ID, size, and SHA-256 can verify a specific backup. Run `npm run test:sync-from-drive-backup` to exercise this workflow with mocked Drive responses and a disposable snapshot file.
