@@ -5,6 +5,7 @@ import {
 import {checksumSha256, encryptBackupArtifact} from "@/lib/backups/encryption";
 import {uploadBackupArtifactToGoogleDrive} from "@/lib/backups/google-drive";
 import {attemptBackupDestinations} from "@/lib/backups/destinations";
+import {DATABASE_SNAPSHOT_FILE_STEM, formatBackupFileName} from "@/lib/backups/artifact-names";
 import {pruneOldBackupCopies} from "@/lib/backups/retention";
 import {
   createAssetManifestArtifact,
@@ -32,7 +33,7 @@ export type BackupJob = {
 export const backupJobs: BackupJob[] = [
   {
     blobType: "database-snapshot",
-    fileStem: "vcc-db-snapshot",
+    fileStem: DATABASE_SNAPSHOT_FILE_STEM,
     runType: "database_snapshot",
     createArtifact: createDatabaseSnapshotArtifact
   },
@@ -51,7 +52,7 @@ export async function runBackupJob(job: BackupJob) {
     const artifact = await job.createArtifact();
     const encryptedBuffer = encryptBackupArtifact(artifact.buffer);
     const encryptedChecksum = checksumSha256(encryptedBuffer);
-    const fileName = `${job.fileStem}-${new Date().toISOString().replace(/[:.]/g, "-")}.json.gz.enc`;
+    const fileName = formatBackupFileName(job.fileStem, new Date());
     const attempts = await attemptBackupDestinations(() => uploadBackupArtifactToBlob({
       buffer: encryptedBuffer,
       fileStem: job.fileStem,

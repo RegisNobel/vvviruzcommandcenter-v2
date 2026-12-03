@@ -8,8 +8,8 @@ type EncryptedBackupPayload = {
   version: 1;
 };
 
-function getBackupEncryptionKey() {
-  const secret = process.env.BACKUP_ENCRYPTION_SECRET?.trim();
+function getBackupEncryptionKey(configuredSecret = process.env.BACKUP_ENCRYPTION_SECRET) {
+  const secret = configuredSecret?.trim();
 
   if (!secret || secret.length < 32) {
     throw new Error("BACKUP_ENCRYPTION_SECRET must be at least 32 characters long.");
@@ -37,7 +37,7 @@ export function encryptBackupArtifact(buffer: Buffer) {
   return Buffer.from(JSON.stringify(payload), "utf8");
 }
 
-export function decryptBackupArtifact(buffer: Buffer) {
+export function decryptBackupArtifact(buffer: Buffer, secret?: string) {
   const payload = JSON.parse(buffer.toString("utf8")) as EncryptedBackupPayload;
 
   if (payload.version !== 1 || payload.algorithm !== "aes-256-gcm") {
@@ -46,7 +46,7 @@ export function decryptBackupArtifact(buffer: Buffer) {
 
   const decipher = createDecipheriv(
     "aes-256-gcm",
-    getBackupEncryptionKey(),
+    getBackupEncryptionKey(secret),
     Buffer.from(payload.iv, "base64url")
   );
 

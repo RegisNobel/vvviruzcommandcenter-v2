@@ -488,7 +488,7 @@ Before deploying:
 
 ### Restoring Production Data to Local
 
-If you need to sync your local development environment (or a new production environment) with the latest production data, you have two options:
+Choose the restore path for your environment. The local Drive sync command prepares a snapshot file for a separate import.
 
 ### Option 1: One-Click Restore (UI)
 The easiest way to restore data is through the **Admin Command Center**:
@@ -498,7 +498,25 @@ The easiest way to restore data is through the **Admin Command Center**:
 4. Confirm the restore. The app will download, decrypt, and import the data in-memory.
    - *Note: Admin credentials are never overwritten.*
 
-### Option 2: Manual Restore (CLI Fallback)
+### Option 2: Download a Google Drive Snapshot to Local
+
+With the Drive OAuth settings and `BACKUP_ENCRYPTION_SECRET` configured, run:
+
+```bash
+npm run db:sync:drive
+```
+
+The command reads shell settings first, then `.env.local` and `.env`. It looks for the newest encrypted database snapshot in `GOOGLE_DRIVE_BACKUP_FOLDER_ID` or in My Drive root when that setting is omitted. It checks the encrypted size and any checksum returned by Drive, authenticates and decrypts the file, and validates the snapshot before replacing `storage/production-data-snapshot.json`. Retrieval or validation failure preserves the existing file.
+
+If you have a previously recorded Drive file ID, encrypted byte size, and SHA-256 from a backup run, you can verify that specific copy independently of the Drive list:
+
+```bash
+npm run db:sync:drive -- --file-id DRIVE_FILE_ID --size ENCRYPTED_BYTES --sha256 RECORDED_SHA256
+```
+
+Once you have reviewed the snapshot and confirmed the intended local database, run `npm run db:import:snapshot` to import it.
+
+### Option 3: Manual Restore from a Local File
 If you cannot access the UI or need to restore from a specific local file:
 
 #### 1. Download Backup Artifacts
@@ -559,6 +577,10 @@ npm run normalize:releases
 - The app itself is designed as a private owner-operated command center, not a public SaaS product.
 
 ## Recent Updates
+
+### 2026-12-03 — Google Drive snapshot recovery
+
+The local Drive sync command and admin restore picker share the backup writer's naming rule and support backups saved to My Drive root. Local sync loads Drive settings independently of Prisma, verifies the download, and replaces its output only after validating a database snapshot. A recorded file ID, size, and SHA-256 can verify a specific backup. Run `npm run test:sync-from-drive-backup` to exercise this workflow with mocked Drive responses and a disposable snapshot file.
 
 ### 2026-10-12 — Cover recovery and bounded backup storage
 

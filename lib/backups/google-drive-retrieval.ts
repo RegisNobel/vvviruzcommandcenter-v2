@@ -149,7 +149,7 @@ function driveHttpError(phase: "drive-metadata" | "drive-download-open", status:
 
 function networkError(error: unknown, phase: BackupRetrievalPhase) {
   if (error instanceof BackupRetrievalError) return error;
-  const timeout = error instanceof Error && error.name === "AbortError";
+  const timeout = error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError");
   return new BackupRetrievalError({
     code: timeout ? "BACKUP_NETWORK_TIMEOUT" : "BACKUP_NETWORK_FAILURE",
     phase,
@@ -165,13 +165,15 @@ async function fetchWithTimeout(
   timeoutMs: number
 ) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
+  // Keep Node alive until the request opens, including when a mock has no socket.
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(timeoutMs)]);
   try {
-    return await fetchImpl(input, {...init, signal: controller.signal});
+    return await fetchImpl(input, {...init, signal});
   } catch (error) {
     throw networkError(error, phase);
   } finally {
-    clearTimeout(timeout);
+    clearTimeout(timer);
   }
 }
 
@@ -239,7 +241,7 @@ async function readPinnedGoogleDriveBackupMetadata(input: {
   const fileUrl = `${GOOGLE_DRIVE_FILES_URL}/${encodeURIComponent(input.expectedFileId)}`;
   const metadataResponse = await fetchWithTimeout(
     input.fetchImpl,
-    `${fileUrl}?fields=id,size,trashed,mimeType`,
+    `${fileUrl}?fields=id,size,trashed,mimeType&supportsAllDrives=true`,
     {headers: {Authorization: `Bearer ${input.accessToken}`}, redirect: "error"},
     "drive-metadata",
     input.timeoutMs
@@ -320,7 +322,7 @@ export async function verifyPinnedGoogleDriveBackupMetadata(input: {
 async function readEncryptedStream(input: {
   response: Response;
   expectedSize: number;
-  expectedSha256: string;
+  expectedSha256?: string;
   timeoutMs: number;
 }) {
   const contentType = input.response.headers.get("content-type")?.toLowerCase() ?? "";
@@ -346,7 +348,7 @@ async function readEncryptedStream(input: {
   }
   const reader = input.response.body.getReader();
   const chunks: Buffer[] = [];
-  const hash = createHash("sha256");
+  const hash = input.expectedSha256 === undefined ? undefined : createHash("sha256");
   let byteCount = 0;
   try {
     while (true) {
@@ -370,11 +372,15 @@ async function readEncryptedStream(input: {
           phase: "encrypted-size"
         });
       }
-      hash.update(chunk);
+      hash?.update(chunk);
       chunks.push(chunk);
     }
   } catch (error) {
+    void reader.cancel().catch(() => {});
     if (error instanceof BackupRetrievalError) throw error;
+    if (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError")) {
+      throw networkError(error, "encrypted-stream");
+    }
     throw new BackupRetrievalError({
       code: "GOOGLE_DRIVE_STREAM_INTERRUPTED",
       phase: "encrypted-stream",
@@ -389,13 +395,45 @@ async function readEncryptedStream(input: {
       phase: "encrypted-size"
     });
   }
-  if (hash.digest("hex") !== input.expectedSha256) {
+  if (hash && hash.digest("hex") !== input.expectedSha256) {
     throw new BackupRetrievalError({
       code: "BACKUP_ENCRYPTED_HASH_MISMATCH",
       phase: "encrypted-sha256"
     });
   }
   return Buffer.concat(chunks, byteCount);
+}
+
+export async function downloadEncryptedGoogleDriveBackup(input: {
+  accessToken: string;
+  fileId: string;
+  expectedSize: number;
+  expectedSha256?: string;
+  fetchImpl?: Fetch;
+  timeoutMs?: number;
+  onPhase?: (phase: BackupRetrievalPhase) => void;
+}) {
+  const timeoutMs = input.timeoutMs ?? 20_000;
+  const fileUrl = `${GOOGLE_DRIVE_FILES_URL}/${encodeURIComponent(input.fileId)}`;
+  input.onPhase?.("drive-download-open");
+  const response = await fetchWithTimeout(
+    input.fetchImpl ?? fetch,
+    `${fileUrl}?alt=media&supportsAllDrives=true`,
+    {headers: {Authorization: `Bearer ${input.accessToken}`}, redirect: "follow"},
+    "drive-download-open",
+    timeoutMs
+  );
+  if (!response.ok) throw driveHttpError("drive-download-open", response.status);
+  input.onPhase?.("encrypted-stream");
+  const buffer = await readEncryptedStream({
+    response,
+    expectedSize: input.expectedSize,
+    expectedSha256: input.expectedSha256,
+    timeoutMs
+  });
+  input.onPhase?.("encrypted-size");
+  if (input.expectedSha256 !== undefined) input.onPhase?.("encrypted-sha256");
+  return buffer;
 }
 
 export async function retrievePinnedEncryptedGoogleDriveBackup(input: {
@@ -408,6 +446,9 @@ export async function retrievePinnedEncryptedGoogleDriveBackup(input: {
   onPhase?: (phase: BackupRetrievalPhase) => void;
   timeoutMs?: number;
 }) {
+  if (!/^[a-f0-9]{64}$/.test(input.expectedSha256)) {
+    throw new BackupRetrievalError({code: "BACKUP_CONFIGURATION_INVALID", phase: "encrypted-sha256"});
+  }
   const fetchImpl = input.fetchImpl ?? fetch;
   const timeoutMs = input.timeoutMs ?? 20_000;
   input.onPhase?.("oauth-refresh");
@@ -417,7 +458,6 @@ export async function retrievePinnedEncryptedGoogleDriveBackup(input: {
     fetchImpl,
     timeoutMs
   });
-  const fileUrl = `${GOOGLE_DRIVE_FILES_URL}/${encodeURIComponent(input.expectedFileId)}`;
   input.onPhase?.("drive-metadata");
   await readPinnedGoogleDriveBackupMetadata({
     accessToken,
@@ -427,25 +467,15 @@ export async function retrievePinnedEncryptedGoogleDriveBackup(input: {
     timeoutMs
   });
 
-  input.onPhase?.("drive-download-open");
-  const downloadResponse = await fetchWithTimeout(
-    fetchImpl,
-    `${fileUrl}?alt=media`,
-    {headers: {Authorization: `Bearer ${accessToken}`}, redirect: "follow"},
-    "drive-download-open",
-    timeoutMs
-  );
-  if (!downloadResponse.ok) throw driveHttpError("drive-download-open", downloadResponse.status);
-  input.onPhase?.("encrypted-stream");
-  const buffer = await readEncryptedStream({
-    response: downloadResponse,
+  return downloadEncryptedGoogleDriveBackup({
+    accessToken,
+    fileId: input.expectedFileId,
     expectedSize: input.expectedSize,
     expectedSha256: input.expectedSha256,
-    timeoutMs
+    fetchImpl,
+    timeoutMs,
+    onPhase: input.onPhase
   });
-  input.onPhase?.("encrypted-size");
-  input.onPhase?.("encrypted-sha256");
-  return buffer;
 }
 
 export function sanitizedBackupRetrievalFailure(error: unknown) {

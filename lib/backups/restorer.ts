@@ -4,6 +4,8 @@ import {gunzipSync} from "node:zlib";
 import {createDecipheriv, createHash} from "node:crypto";
 
 import {prisma} from "@/lib/db/prisma";
+import {listGoogleDriveSnapshots} from "@/lib/backups/google-drive-snapshots";
+import {readNormalizedGoogleDriveOAuthCredentials, refreshGoogleDriveOAuthAccessToken} from "@/lib/backups/google-drive-retrieval";
 import {
   preserveKnownAdminReferences,
   type RestoreProvenanceWarning
@@ -300,31 +302,8 @@ function decryptBuffer(encryptedBuffer: Buffer): Buffer {
 }
 
 async function getGoogleDriveAccessToken(): Promise<string> {
-  const clientId = process.env.GOOGLE_DRIVE_OAUTH_CLIENT_ID?.trim();
-  const clientSecret = process.env.GOOGLE_DRIVE_OAUTH_CLIENT_SECRET?.trim();
-  const refreshToken = process.env.GOOGLE_DRIVE_OAUTH_REFRESH_TOKEN?.trim();
-
-  if (!clientId || !clientSecret || !refreshToken) {
-    throw new Error("Google Drive OAuth credentials are not configured.");
-  }
-
-  const response = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: {"Content-Type": "application/x-www-form-urlencoded"},
-    body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      grant_type: "refresh_token",
-      refresh_token: refreshToken
-    })
-  });
-
-  const data = await response.json();
-  if (!response.ok || !data.access_token) {
-    throw new Error(data.error_description || data.error || "Failed to refresh Google token.");
-  }
-
-  return data.access_token;
+  const {credentials} = readNormalizedGoogleDriveOAuthCredentials();
+  return refreshGoogleDriveOAuthAccessToken({credentials});
 }
 
 export type DriveBackupFile = {
@@ -334,24 +313,12 @@ export type DriveBackupFile = {
 };
 
 export async function listDriveBackupSnapshots(): Promise<DriveBackupFile[]> {
-  const folderId = process.env.GOOGLE_DRIVE_BACKUP_FOLDER_ID?.trim();
-  if (!folderId) {
-    throw new Error("GOOGLE_DRIVE_BACKUP_FOLDER_ID is not configured.");
-  }
-
   const accessToken = await getGoogleDriveAccessToken();
-  const query = `'${folderId}' in parents and trashed = false and name contains 'db-snapshot'`;
-  const response = await fetch(
-    `https://www.googleapis.com/drive/v3/files?q=${encodeURIComponent(query)}&orderBy=createdTime desc&pageSize=10&fields=files(id,name,createdTime)`,
-    {headers: {Authorization: `Bearer ${accessToken}`}}
-  );
-
-  const data = await response.json();
-  if (!response.ok) {
-    throw new Error(data.error?.message || "Failed to list Drive backups.");
-  }
-
-  return data.files || [];
+  const backups = await listGoogleDriveSnapshots({
+    accessToken,
+    folderId: process.env.GOOGLE_DRIVE_BACKUP_FOLDER_ID
+  });
+  return backups.map(({id, name, createdTime}) => ({id, name, createdTime}));
 }
 
 export type RestoreResult = {
@@ -368,7 +335,7 @@ export async function restoreFromGoogleDrive(fileId: string): Promise<RestoreRes
   // 1. Download the encrypted file from Google Drive
   const accessToken = await getGoogleDriveAccessToken();
   const downloadResponse = await fetch(
-    `https://www.googleapis.com/drive/v3/files/${fileId}?alt=media`,
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media&supportsAllDrives=true`,
     {headers: {Authorization: `Bearer ${accessToken}`}}
   );
 
