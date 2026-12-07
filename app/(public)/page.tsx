@@ -95,18 +95,18 @@ export default async function PublicHomePage() {
         />
 
         {/* Quick Vibe Discovery Rail */}
-        <section aria-label="Quick vibe discovery" className="border-y border-white/10 bg-[#0d0f13]/85 px-4 py-4 sm:px-6">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <span className="mr-2 font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#f2c85b]">
+        <section aria-label="Quick vibe discovery" className="border-y border-white/10 bg-[#0d0f13]/85 px-4 py-3.5 sm:px-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#f2c85b]">
               Pick Your Lane
             </span>
             {VIBE_LANES.map((lane) => (
               <Link
-                className="group inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#12151c] px-3.5 py-1.5 text-xs font-semibold text-[#f5f3ee] transition hover:border-[#f2c85b] hover:bg-[rgba(242,200,91,0.12)] hover:text-[#f2c85b]"
+                className="group inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-[#12151c] px-3 py-1.5 text-xs font-semibold text-[#f5f3ee] transition hover:border-[#f2c85b] hover:bg-[rgba(242,200,91,0.12)] hover:text-[#f2c85b]"
                 href={lane.href}
                 key={lane.href}
               >
-                <span className="font-mono text-[10px] tracking-[0.14em] text-[#f2c85b]/80 group-hover:text-[#f2c85b]">
+                <span className="font-mono text-[10px] tracking-[0.12em] text-[#f2c85b]/80 group-hover:text-[#f2c85b]">
                   {lane.tag}
                 </span>
                 <span>{lane.label}</span>
@@ -190,7 +190,7 @@ export default async function PublicHomePage() {
               {content.recent_releases_view_all_label}
             </Link>
           </div>
-          <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
             {randomReleases.map((release) => (
               <PublicReleaseCard
                 fallbackText={siteSettings.artist_name}
