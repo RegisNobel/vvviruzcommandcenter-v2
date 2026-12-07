@@ -150,8 +150,34 @@ function similarity(left: string, right: string) {
   return length ? 1 - levenshtein(left, right) / length : 1;
 }
 
+function stripDiacritics(value: string) {
+  return value.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
+function normalizeSecondaryTokens(value: string) {
+  return stripDiacritics(value)
+    .replace(/\bii\b/g, "2")
+    .replace(/\biii\b/g, "3")
+    .replace(/\biv\b/g, "4")
+    .replace(/\bvs\.?\b/g, "vs")
+    .replace(/[.:]/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 function secondarySuggestionTitle(value: string) {
-  return value.replace(/\s+\([^()]*(?:rap|soundtrack|theme|version)\)\s*$/i, "").trim();
+  const stripped = value
+    .replace(/\s+\([^()]*(?:anime\s+rap|rap|soundtrack|theme|version)\)\s*$/i, "")
+    .trim();
+  return normalizeSecondaryTokens(stripped);
+}
+
+function vsPairCanonical(value: string) {
+  const match = /^(.*?\()([^()]+?)\s+vs\s+([^()]+?)(\).*)$/.exec(value);
+  if (!match) return value;
+  const [, prefix, left, right, suffix] = match;
+  const sorted = [left.trim(), right.trim()].sort();
+  return `${prefix}${sorted[0]} vs ${sorted[1]}${suffix}`;
 }
 
 export function suggestReleaseMapping(input: {
@@ -205,10 +231,17 @@ export function suggestReleaseMapping(input: {
   if (exact) return exact;
 
   const secondaryTitle = secondarySuggestionTitle(normalizedTitle);
+  const canonicalPairTitle = vsPairCanonical(normalizeSecondaryTokens(normalizedTitle));
   const ranked = candidates
     .map((candidate) => {
       const candidateTitle = normalizeMappingTitle(candidate.title);
-      const score = Math.max(similarity(normalizedTitle, candidateTitle), similarity(secondaryTitle, secondarySuggestionTitle(candidateTitle)) * 0.96);
+      const candidateSecondary = secondarySuggestionTitle(candidateTitle);
+      const candidatePair = vsPairCanonical(normalizeSecondaryTokens(candidateTitle));
+      const score = Math.max(
+        similarity(normalizedTitle, candidateTitle),
+        similarity(secondaryTitle, candidateSecondary) * 0.96,
+        similarity(canonicalPairTitle, candidatePair) * 0.96
+      );
       return {candidate, score};
     })
     .filter(({score}) => score >= 0.55)

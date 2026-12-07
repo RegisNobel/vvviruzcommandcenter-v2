@@ -35,22 +35,22 @@ export function LockInSpotlight({
   const Heading = asHero ? "h1" : "h2";
   const destination = release ? `/music/${release.slug}` : "/music";
   const actionClassName =
-    "group/action inline-flex min-h-12 items-center justify-center gap-3 border border-[rgba(246,201,69,0.58)] bg-[#f6c945] px-6 py-3 text-sm font-black uppercase tracking-[0.15em] text-[#090b0e] transition duration-300 hover:border-[#ffe58d] hover:bg-[#ffe078] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f6c945] focus-visible:ring-offset-2 focus-visible:ring-offset-[#090b0e]";
+    "group/action inline-flex min-h-12 items-center justify-center gap-3 border border-[rgba(242,200,91,0.75)] bg-[#f2c85b] px-6 py-3 text-sm font-black uppercase tracking-[0.15em] text-[#07080a] shadow-[0_0_28px_rgba(242,200,91,0.2)] transition duration-300 hover:border-[#ffe58d] hover:bg-[#ffd970] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#f2c85b] focus-visible:ring-offset-2 focus-visible:ring-offset-[#07080a]";
 
   return (
-    <section className="relative isolate overflow-clip border-y border-[rgba(246,201,69,0.24)] bg-[#090b0e]">
+    <section className="relative isolate overflow-clip border-y border-[rgba(242,200,91,0.28)] bg-[#07080a]">
       {release?.coverArtPath ? (
         <Image
           alt=""
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 hidden scale-110 object-cover opacity-30 blur-3xl sm:block"
+          className="pointer-events-none absolute inset-0 hidden scale-110 object-cover opacity-25 blur-3xl sm:block"
           fill
           sizes="(max-width: 1280px) 100vw, 1280px"
           src={release.coverArtPath}
         />
       ) : null}
-      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(6,8,11,0.98)_0%,rgba(6,8,11,0.9)_45%,rgba(6,8,11,0.5)_100%)]" />
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_82%_50%,rgba(246,201,69,0.16),transparent_34%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,rgba(7,8,10,0.98)_0%,rgba(7,8,10,0.92)_48%,rgba(7,8,10,0.52)_100%)]" />
+      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_82%_50%,rgba(242,200,91,0.18),transparent_36%)]" />
 
       <div className="relative grid min-h-[480px] items-center gap-10 px-5 py-12 sm:px-8 sm:py-14 lg:grid-cols-[minmax(0,1.2fr)_minmax(300px,0.8fr)] lg:px-12 lg:py-16">
         <div className="relative z-10 max-w-3xl">

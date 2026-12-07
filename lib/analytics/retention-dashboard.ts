@@ -154,6 +154,54 @@ export type DashboardSelectionState =
   | "INVALID_SELECTION"
   | "DATA_UNAVAILABLE";
 
+export type DashboardWeeklyPulse = {
+  available: boolean;
+  currentWindow: {startDate: string; endDate: string} | null;
+  priorWindow: {startDate: string; endDate: string} | null;
+  avgDailyListeners: number | null;
+  priorAvgDailyListeners: number | null;
+  dailyListenersPctChange: number | null;
+  totalStreams: number | null;
+  priorTotalStreams: number | null;
+  streamsPctChange: number | null;
+  totalSaves: number | null;
+  priorTotalSaves: number | null;
+  savesPctChange: number | null;
+  latestMonthlyListeners: number | null;
+  latestFollowers: number | null;
+};
+
+export type DashboardSongVerdict = "PUSH" | "TEST_HOOK" | "HOLD" | "SAVE_SPEND" | "ORGANIC";
+
+export type DashboardSongScorecardRow = {
+  releaseId: string;
+  releaseTitle: string;
+  releaseDate: string;
+  listeners: number;
+  streams: number;
+  saves: number;
+  streamsPerListener: number | null;
+  saveRatePct: number | null;
+  adSpendUsd: number | null;
+  adResults: number | null;
+  costPerResultUsd: number | null;
+  adLinkClicks: number | null;
+  verdict: DashboardSongVerdict;
+  verdictReason: string;
+};
+
+export type DashboardSongScorecard = {
+  periodStart: string | null;
+  periodEnd: string | null;
+  adBatchId: string | null;
+  adBatchName: string | null;
+  adPeriodStart: string | null;
+  adPeriodEnd: string | null;
+  totalAdSpendUsd: number;
+  monthlyBudgetCapUsd: number;
+  rows: DashboardSongScorecardRow[];
+};
+
 export type RetentionDashboardData = {
   generatedAt: string;
   canonicalArtist: {id: string; displayName: string; slug: string};
@@ -166,6 +214,8 @@ export type RetentionDashboardData = {
     normalizedDataRetained: boolean;
     rawFileStatus: "AVAILABLE" | "EXPIRED" | "NOT_RETAINED" | "UNAVAILABLE";
   };
+  weeklyPulse: DashboardWeeklyPulse;
+  songScorecard: DashboardSongScorecard;
   currentMetrics: DashboardCurrentMetric[];
   audienceTrend: {
     current: WindowStatistics | null;
@@ -956,6 +1006,226 @@ function selectionError(error: unknown): {state: DashboardSelectionState; messag
   throw error;
 }
 
+const MONTHLY_AD_BUDGET_CAP_USD = 300;
+
+function normalizeSongSlugKey(value: string) {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\([^)]*\)/g, " ")
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+}
+
+function pctDelta(current: number | null, prior: number | null) {
+  if (current === null || prior === null || prior === 0) return null;
+  return Math.round(((current - prior) / prior) * 1000) / 10;
+}
+
+function buildWeeklyPulse(
+  audienceRows: Array<{
+    date: string;
+    listeners: number;
+    monthlyListeners: number | null;
+    streams: number;
+    saves: number;
+    followers: number;
+  }>
+): DashboardWeeklyPulse {
+  const latest = audienceRows.at(-1) ?? null;
+  if (audienceRows.length < 14) {
+    return {
+      available: false,
+      currentWindow: null,
+      priorWindow: null,
+      avgDailyListeners: null,
+      priorAvgDailyListeners: null,
+      dailyListenersPctChange: null,
+      totalStreams: null,
+      priorTotalStreams: null,
+      streamsPctChange: null,
+      totalSaves: null,
+      priorTotalSaves: null,
+      savesPctChange: null,
+      latestMonthlyListeners: latest?.monthlyListeners ?? null,
+      latestFollowers: latest?.followers ?? null
+    };
+  }
+  const current7 = audienceRows.slice(-7);
+  const prior7 = audienceRows.slice(-14, -7);
+  const avgDailyListeners = mean(current7.map((row) => row.listeners));
+  const priorAvgDailyListeners = mean(prior7.map((row) => row.listeners));
+  const totalStreams = current7.reduce((sum, row) => sum + row.streams, 0);
+  const priorTotalStreams = prior7.reduce((sum, row) => sum + row.streams, 0);
+  const totalSaves = current7.reduce((sum, row) => sum + row.saves, 0);
+  const priorTotalSaves = prior7.reduce((sum, row) => sum + row.saves, 0);
+  return {
+    available: true,
+    currentWindow: {startDate: current7[0].date, endDate: current7[current7.length - 1].date},
+    priorWindow: {startDate: prior7[0].date, endDate: prior7[prior7.length - 1].date},
+    avgDailyListeners,
+    priorAvgDailyListeners,
+    dailyListenersPctChange: pctDelta(avgDailyListeners, priorAvgDailyListeners),
+    totalStreams,
+    priorTotalStreams,
+    streamsPctChange: pctDelta(totalStreams, priorTotalStreams),
+    totalSaves,
+    priorTotalSaves,
+    savesPctChange: pctDelta(totalSaves, priorTotalSaves),
+    latestMonthlyListeners: latest?.monthlyListeners ?? null,
+    latestFollowers: latest?.followers ?? null
+  };
+}
+
+function computeSongVerdict(input: {
+  streamsPerListener: number | null;
+  saveRatePct: number | null;
+  adSpendUsd: number | null;
+  costPerResultUsd: number | null;
+}): {verdict: DashboardSongVerdict; reason: string} {
+  const save = input.saveRatePct ?? 0;
+  const repeat = input.streamsPerListener ?? 0;
+  const spend = input.adSpendUsd ?? 0;
+  const cpr = input.costPerResultUsd;
+
+  if (spend > 0) {
+    if (cpr !== null && cpr <= 0.2 && (save >= 7 || repeat >= 2.1)) {
+      return {verdict: "PUSH", reason: "Low cost per result with strong listener hold"};
+    }
+    if (save >= 12 && (cpr === null || cpr > 0.24)) {
+      return {verdict: "TEST_HOOK", reason: "High save rate, but ad creative is pricey"};
+    }
+    if ((cpr !== null && cpr >= 0.32 && save < 6) || (spend >= 150 && save < 5 && repeat < 1.8)) {
+      return {verdict: "SAVE_SPEND", reason: "High ad cost with weak saves and repeat plays"};
+    }
+    return {verdict: "HOLD", reason: "Mixed cost and hold; watch another week"};
+  }
+
+  if (save >= 9 && repeat >= 2.2) {
+    return {verdict: "PUSH", reason: "Strong organic saves and repeat plays"};
+  }
+  return {verdict: "ORGANIC", reason: "No active ad spend in latest batch"};
+}
+
+function buildSongScorecard(
+  releases: DashboardReleaseChoice[],
+  songSnapshots: Array<{
+    releaseId: string;
+    periodStart: Date;
+    periodEnd: Date;
+    listeners: number;
+    streams: number;
+    saves: number;
+  }>,
+  latestAdBatch: {
+    id: string;
+    name: string;
+    reportingStart: Date | null;
+    reportingEnd: Date | null;
+    reports: Array<{
+      releaseId: string | null;
+      adName: string;
+      spend: number | null;
+      results: number | null;
+      linkClicks: number | null;
+    }>;
+  } | null
+): DashboardSongScorecard {
+  const releaseMap = new Map(releases.map((release) => [release.id, release]));
+  const releaseKeys = releases
+    .map((release) => ({id: release.id, key: normalizeSongSlugKey(release.title)}))
+    .filter((entry) => entry.key.length >= 3);
+
+  const latestPeriodEnd = songSnapshots.reduce<string | null>((best, row) => {
+    const end = dateOnly(row.periodEnd);
+    return !best || end > best ? end : best;
+  }, null);
+  const latestSnapshots = latestPeriodEnd
+    ? songSnapshots.filter((row) => dateOnly(row.periodEnd) === latestPeriodEnd)
+    : [];
+  const periodStart = latestSnapshots.length ? dateOnly(latestSnapshots[0].periodStart) : null;
+
+  const adTotalsByRelease = new Map<string, {spend: number; results: number; linkClicks: number}>();
+  let totalAdSpendUsd = 0;
+
+  if (latestAdBatch) {
+    for (const report of latestAdBatch.reports) {
+      const spend = report.spend ?? 0;
+      const results = report.results ?? 0;
+      const linkClicks = report.linkClicks ?? 0;
+      totalAdSpendUsd += spend;
+      if (spend <= 0 && results <= 0 && linkClicks <= 0) continue;
+
+      let targetReleaseId = report.releaseId && releaseMap.has(report.releaseId) ? report.releaseId : null;
+      if (!targetReleaseId) {
+        const adKey = normalizeSongSlugKey(report.adName);
+        const matches = releaseKeys.filter((candidate) => adKey.startsWith(candidate.key));
+        if (matches.length === 1) {
+          targetReleaseId = matches[0].id;
+        } else if (matches.length > 1) {
+          const longest = [...matches].sort((a, b) => b.key.length - a.key.length);
+          if (longest[0].key.length > longest[1].key.length) targetReleaseId = longest[0].id;
+        }
+      }
+
+      if (targetReleaseId) {
+        const cur = adTotalsByRelease.get(targetReleaseId) ?? {spend: 0, results: 0, linkClicks: 0};
+        cur.spend += spend;
+        cur.results += results;
+        cur.linkClicks += linkClicks;
+        adTotalsByRelease.set(targetReleaseId, cur);
+      }
+    }
+  }
+
+  const rows: DashboardSongScorecardRow[] = latestSnapshots
+    .map((snapshot) => {
+      const release = releaseMap.get(snapshot.releaseId);
+      if (!release) return null;
+      const ad = adTotalsByRelease.get(snapshot.releaseId);
+      const streamsPerListener = snapshot.listeners > 0 ? Math.round((snapshot.streams / snapshot.listeners) * 100) / 100 : null;
+      const saveRatePct = snapshot.listeners > 0 ? Math.round((snapshot.saves / snapshot.listeners) * 1000) / 10 : null;
+      const adSpendUsd = ad && ad.spend > 0 ? Math.round(ad.spend * 100) / 100 : null;
+      const adResults = ad && ad.results > 0 ? Math.round(ad.results) : null;
+      const costPerResultUsd = adSpendUsd && adResults ? Math.round((adSpendUsd / adResults) * 1000) / 1000 : null;
+      const {verdict, reason} = computeSongVerdict({streamsPerListener, saveRatePct, adSpendUsd, costPerResultUsd});
+      return {
+        releaseId: release.id,
+        releaseTitle: release.title,
+        releaseDate: release.releaseDate,
+        listeners: snapshot.listeners,
+        streams: snapshot.streams,
+        saves: snapshot.saves,
+        streamsPerListener,
+        saveRatePct,
+        adSpendUsd,
+        adResults,
+        costPerResultUsd,
+        adLinkClicks: ad && ad.linkClicks > 0 ? ad.linkClicks : null,
+        verdict,
+        verdictReason: reason
+      };
+    })
+    .filter((row): row is DashboardSongScorecardRow => row !== null)
+    .sort((left, right) => {
+      const spendDiff = (right.adSpendUsd ?? 0) - (left.adSpendUsd ?? 0);
+      return spendDiff !== 0 ? spendDiff : right.streams - left.streams;
+    })
+    .slice(0, 8);
+
+  return {
+    periodStart,
+    periodEnd: latestPeriodEnd,
+    adBatchId: latestAdBatch?.id ?? null,
+    adBatchName: latestAdBatch?.name || null,
+    adPeriodStart: latestAdBatch?.reportingStart ? dateOnly(latestAdBatch.reportingStart) : null,
+    adPeriodEnd: latestAdBatch?.reportingEnd ? dateOnly(latestAdBatch.reportingEnd) : null,
+    totalAdSpendUsd: Math.round(totalAdSpendUsd * 100) / 100,
+    monthlyBudgetCapUsd: MONTHLY_AD_BUDGET_CAP_USD,
+    rows
+  };
+}
+
 export async function readRetentionDashboard(
   query: DashboardQuery = {},
   options: {
@@ -1010,7 +1280,31 @@ export async function readRetentionDashboard(
       releaseCampaignChoicesMs = performance.now() - releasesStartedAt;
       return value;
     });
-  const [dataset, releaseRecords] = await Promise.all([datasetPromise, releaseRecordsPromise]);
+  const latestAdBatchPromise = prisma.adImportBatch
+    .findFirst({
+      orderBy: [{reportingEnd: "desc"}, {createdAt: "desc"}],
+      select: {
+        id: true,
+        name: true,
+        reportingStart: true,
+        reportingEnd: true,
+        reports: {
+          select: {
+            releaseId: true,
+            adName: true,
+            spend: true,
+            results: true,
+            linkClicks: true
+          }
+        }
+      }
+    })
+    .catch(() => null);
+  const [dataset, releaseRecords, latestAdBatch] = await Promise.all([
+    datasetPromise,
+    releaseRecordsPromise,
+    latestAdBatchPromise
+  ]);
   const currentAudienceLookupMs = datasetDurationMs + (datasetStartedAt - artistStartedAt);
   const releases: DashboardReleaseChoice[] = releaseRecords.map((release) => ({
     id: release.id,
@@ -1136,6 +1430,8 @@ export async function readRetentionDashboard(
       normalizedDataRetained: Boolean(latestImport),
       rawFileStatus
     },
+    weeklyPulse: buildWeeklyPulse(audienceRows),
+    songScorecard: buildSongScorecard(releases, dataset.songPeriodSnapshots, latestAdBatch),
     currentMetrics: currentMetrics(latest, freshness.label),
     audienceTrend: audienceTrend(audienceRows, latest?.date ?? null),
     releases,

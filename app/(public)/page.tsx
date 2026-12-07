@@ -11,12 +11,21 @@ import {PublicReleaseCard} from "@/components/public-release-card";
 import {getPublicProjectPath} from "@/lib/public-projects";
 import {getPublicReleaseDiscoveryMetadata} from "@/lib/public-utils";
 import {readPublicExclusiveOffer} from "@/lib/repositories/exclusive-offer";
+import {listPublicBreakingBarz} from "@/lib/repositories/breaking-barz";
 import {
   getHomepageProjects,
   getLockInSpotlightRelease,
   getRandomPublishedReleases,
   getSiteSettings
 } from "@/lib/repositories/public-site";
+
+const VIBE_LANES = [
+  {label: "Workout / Beast Mode", href: "/music/beast-mode", tag: "GYM"},
+  {label: "Anime Character Rap", href: "/music?category=nerdcore", tag: "ANIME"},
+  {label: "Multiversus Battles", href: "/projects/multiversus", tag: "VERSUS"},
+  {label: "Bilingual / Switch", href: "/projects/switch", tag: "EN/FR/ES"},
+  {label: "Breaking Barz", href: "/breaking-barz", tag: "BARS"}
+] as const;
 
 export async function generateMetadata(): Promise<Metadata> {
   const siteSettings = await getSiteSettings();
@@ -43,13 +52,15 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function PublicHomePage() {
   const siteSettings = await getSiteSettings();
-  const [projects, spotlightRelease, randomReleasePool, exclusiveOfferState] =
+  const [projects, spotlightRelease, randomReleasePool, exclusiveOfferState, breakingBarzFeed] =
     await Promise.all([
       getHomepageProjects(),
       getLockInSpotlightRelease(siteSettings.site_content.home.lock_in_spotlight_release_id),
       getRandomPublishedReleases(4),
-      readPublicExclusiveOffer()
+      readPublicExclusiveOffer(),
+      listPublicBreakingBarz({page: 1}).catch(() => null)
     ]);
+  const featuredBars = breakingBarzFeed?.entries.slice(0, 3) ?? [];
   const content = siteSettings.site_content.home;
   const projectContent = siteSettings.site_content.projects;
   const randomReleases = randomReleasePool
@@ -82,6 +93,27 @@ export default async function PublicHomePage() {
           }
           statement={content.lock_in_spotlight_statement || "IGNORE THE NOISE. LOCK IN."}
         />
+
+        {/* Quick Vibe Discovery Rail */}
+        <section aria-label="Quick vibe discovery" className="border-y border-white/10 bg-[#0d0f13]/85 px-4 py-4 sm:px-6">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="mr-2 font-mono text-[11px] font-semibold uppercase tracking-[0.2em] text-[#f2c85b]">
+              Pick Your Lane
+            </span>
+            {VIBE_LANES.map((lane) => (
+              <Link
+                className="group inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#12151c] px-3.5 py-1.5 text-xs font-semibold text-[#f5f3ee] transition hover:border-[#f2c85b] hover:bg-[rgba(242,200,91,0.12)] hover:text-[#f2c85b]"
+                href={lane.href}
+                key={lane.href}
+              >
+                <span className="font-mono text-[10px] tracking-[0.14em] text-[#f2c85b]/80 group-hover:text-[#f2c85b]">
+                  {lane.tag}
+                </span>
+                <span>{lane.label}</span>
+              </Link>
+            ))}
+          </div>
+        </section>
 
         {projects.length > 0 ? (
           <section className="space-y-5">
@@ -169,6 +201,56 @@ export default async function PublicHomePage() {
             ))}
           </div>
         </section>
+
+        {featuredBars.length > 0 ? (
+          <section className="space-y-5" aria-labelledby="featured-bars-heading">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <p className="public-eyebrow">Breaking Barz</p>
+                <h2 className="public-heading mt-3 text-3xl font-semibold sm:text-4xl" id="featured-bars-heading">
+                  Clever anime bars, broken down
+                </h2>
+                <p className="mt-2 text-sm text-[#9aa2ae]">
+                  Double meanings, anime lore references, and punchlines built to reward a closer listen.
+                </p>
+              </div>
+              <Link className="text-sm font-semibold text-[#f2c85b] hover:text-[#ffd970]" href="/breaking-barz">
+                Explore Breaking Barz
+              </Link>
+            </div>
+            <div className="grid gap-4 md:grid-cols-3">
+              {featuredBars.map((entry) => (
+                <Link
+                  className="public-quiet-card group flex flex-col justify-between p-5 transition hover:-translate-y-1 hover:border-[rgba(242,200,91,0.45)]"
+                  href={`/breaking-barz/${entry.slug}`}
+                  key={entry.id}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#f2c85b]">
+                        {entry.songTitle}
+                      </span>
+                      {entry.categories[0] ? (
+                        <span className="rounded border border-white/10 bg-white/[0.03] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#b2b8c2]">
+                          {entry.categories[0].name}
+                        </span>
+                      ) : null}
+                    </div>
+                    <blockquote className="mt-4 border-l-2 border-[#f2c85b] pl-3.5 text-base font-semibold leading-snug text-[#f5f3ee]">
+                      &ldquo;{entry.version.lyricExcerpt}&rdquo;
+                    </blockquote>
+                    <p className="mt-3 line-clamp-3 text-xs leading-6 text-[#9aa2ae]">
+                      {entry.version.summary}
+                    </p>
+                  </div>
+                  <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#f2c85b] group-hover:text-[#ffd970]">
+                    Read breakdown <ArrowUpRight size={14} />
+                  </span>
+                </Link>
+              ))}
+            </div>
+          </section>
+        ) : null}
 
         {exclusiveOfferState.offer.exclusive_track_enabled ? (
           <section className="public-panel relative overflow-hidden px-6 py-10 text-center sm:px-10 sm:py-14">
