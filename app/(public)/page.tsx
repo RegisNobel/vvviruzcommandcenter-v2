@@ -20,32 +20,32 @@ import {
 } from "@/lib/repositories/public-site";
 
 const VIBE_LANES = [
+  {label: "Anime Rap Hub", href: "/anime-rap", tag: "ANIME"},
   {label: "Workout / Beast Mode", href: "/music/beast-mode", tag: "GYM"},
-  {label: "Anime Character Rap", href: "/music?category=nerdcore", tag: "ANIME"},
   {label: "Multiversus Battles", href: "/projects/multiversus", tag: "VERSUS"},
   {label: "Bilingual / Switch", href: "/projects/switch", tag: "EN/FR/ES"},
   {label: "Breaking Barz", href: "/breaking-barz", tag: "BARS"}
 ] as const;
 
-export async function generateMetadata(): Promise<Metadata> {
-  const siteSettings = await getSiteSettings();
-  const metadata = siteSettings.site_content.metadata;
-  const title = metadata.site_title || siteSettings.artist_name;
+const HOME_SEO_TITLE = "vvviruz | Anime Rap, Nerdcore & Trilingual Hip-Hop";
+const HOME_SEO_DESCRIPTION =
+  "Official home of vvviruz: anime rap, nerdcore, and trilingual hip-hop across English, French, and Spanish with sharp punchlines and character-driven storytelling.";
 
+export async function generateMetadata(): Promise<Metadata> {
   return {
-    title: "Home",
-    description: metadata.site_description,
+    title: {absolute: HOME_SEO_TITLE},
+    description: HOME_SEO_DESCRIPTION,
     alternates: {canonical: "/"},
     openGraph: {
       type: "website",
-      title,
-      description: metadata.site_description,
+      title: HOME_SEO_TITLE,
+      description: HOME_SEO_DESCRIPTION,
       url: "/"
     },
     twitter: {
       card: "summary",
-      title,
-      description: metadata.site_description
+      title: HOME_SEO_TITLE,
+      description: HOME_SEO_DESCRIPTION
     }
   };
 }
@@ -94,9 +94,24 @@ export default async function PublicHomePage() {
           statement={content.lock_in_spotlight_statement || "IGNORE THE NOISE. LOCK IN."}
         />
 
-        {/* Quick Vibe Discovery Rail */}
-        <section aria-label="Quick vibe discovery" className="border-y border-white/10 bg-[#0d0f13]/85 px-4 py-3.5 sm:px-5">
-          <div className="flex flex-wrap items-center gap-2">
+        {/* Quick Vibe Discovery Rail + Anime Rap Positioning Intro */}
+        <section aria-label="Quick vibe discovery" className="space-y-4 border-y border-white/10 bg-[#0d0f13]/85 px-4 py-5 sm:px-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="max-w-3xl text-sm leading-6 text-[#d4dae3]">
+              <strong className="font-semibold text-[#f5f3ee]">vvviruz</strong> makes lyrical{" "}
+              <Link className="font-semibold text-[#f2c85b] underline-offset-4 hover:underline" href="/anime-rap">
+                anime rap
+              </Link>{" "}
+              and trilingual hip-hop in English, French, and Spanish, built around character-driven storytelling, gym-ready energy, and bars worth decoding.
+            </p>
+            <Link
+              className="inline-flex items-center gap-1.5 font-mono text-xs font-semibold uppercase tracking-[0.14em] text-[#f2c85b] hover:text-[#ffd970]"
+              href="/anime-rap"
+            >
+              Browse Anime Rap Catalog <ArrowUpRight size={14} />
+            </Link>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-3.5">
             <span className="mr-1.5 font-mono text-[11px] font-semibold uppercase tracking-[0.18em] text-[#f2c85b]">
               Pick Your Lane
             </span>

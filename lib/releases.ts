@@ -17,7 +17,13 @@ import {
 } from "@/lib/release-planning";
 import {containsHtmlMarkup} from "@/lib/release-metadata";
 import {normalizeReleaseContextValues} from "@/lib/release-context";
-import {createId, slugify} from "@/lib/utils";
+import {
+  buildSuggestedSeoSlug,
+  extractYouTubeVideoId,
+  normalizeFeaturedArtists,
+  parseStoredFeaturedArtists
+} from "@/lib/release-seo";
+import {createId} from "@/lib/utils";
 
 export {
   calculateReleaseProgress,
@@ -108,6 +114,26 @@ type LegacyReleaseShape = Partial<ReleaseRecord> & {
   seo_title?: string;
   metaDescription?: string;
   meta_description?: string;
+  seoDescription?: string;
+  seo_description?: string;
+  animeFranchise?: string;
+  anime_franchise?: string;
+  characterFocus?: string;
+  character_focus?: string;
+  youtubeVideoId?: string;
+  youtube_video_id?: string;
+  lyricsEn?: string;
+  lyrics_en?: string;
+  lyricsFr?: string;
+  lyrics_fr?: string;
+  lyricsEs?: string;
+  lyrics_es?: string;
+  loreBreakdown?: string;
+  lore_breakdown?: string;
+  featuredArtists?: unknown;
+  featured_artists?: unknown;
+  isAnimeRap?: boolean;
+  is_anime_rap?: boolean;
   coverArtAltText?: string;
   cover_art_alt_text?: string;
   socialShareTitle?: string;
@@ -160,8 +186,11 @@ function normalizeReleaseStatus(value: string | undefined): ReleaseStatus {
     : "Concept Complete";
 }
 
-export function getSuggestedReleaseSlug(title: string) {
-  return slugify(title.trim()) || "untitled-release";
+export function getSuggestedReleaseSlug(
+  title: string,
+  options?: {characterFocus?: string; animeFranchise?: string}
+) {
+  return buildSuggestedSeoSlug(title, options);
 }
 
 export function getReleasePublishBlockers(release: ReleaseRecord) {
@@ -245,6 +274,16 @@ export function createEmptyRelease(
       | "listener_contexts"
       | "seo_title"
       | "meta_description"
+      | "seo_description"
+      | "anime_franchise"
+      | "character_focus"
+      | "youtube_video_id"
+      | "lyrics_en"
+      | "lyrics_fr"
+      | "lyrics_es"
+      | "lore_breakdown"
+      | "featured_artists"
+      | "is_anime_rap"
       | "cover_art_alt_text"
       | "social_share_title"
       | "social_share_description"
@@ -265,7 +304,12 @@ export function createEmptyRelease(
   return {
     id: createId(),
     title,
-    slug: values?.slug?.trim() || getSuggestedReleaseSlug(title),
+    slug:
+      values?.slug?.trim() ||
+      getSuggestedReleaseSlug(title, {
+        characterFocus: values?.character_focus,
+        animeFranchise: values?.anime_franchise
+      }),
     catalog_scope: values?.catalog_scope === "ARTIST" ? "ARTIST" : "VVVIRUZ",
     primary_artist_profile_id: values?.primary_artist_profile_id?.trim() || "",
     primary_artist_slug: "",
@@ -295,7 +339,17 @@ export function createEmptyRelease(
     themes: normalizeReleaseContextValues(values?.themes),
     listener_contexts: normalizeReleaseContextValues(values?.listener_contexts),
     seo_title: values?.seo_title?.trim() || "",
-    meta_description: values?.meta_description?.trim() || "",
+    meta_description: (values?.seo_description?.trim() || values?.meta_description?.trim() || "").slice(0, 160),
+    seo_description: (values?.seo_description?.trim() || values?.meta_description?.trim() || "").slice(0, 160),
+    anime_franchise: values?.anime_franchise?.trim() || "",
+    character_focus: values?.character_focus?.trim() || "",
+    youtube_video_id: extractYouTubeVideoId(values?.youtube_video_id || values?.streaming_links?.youtube || values?.featured_video_url),
+    lyrics_en: values?.lyrics_en ?? "",
+    lyrics_fr: values?.lyrics_fr ?? "",
+    lyrics_es: values?.lyrics_es ?? "",
+    lore_breakdown: values?.lore_breakdown ?? "",
+    featured_artists: normalizeFeaturedArtists(values?.featured_artists),
+    is_anime_rap: values?.is_anime_rap ?? normalizeReleaseType(values?.type) === "nerdcore",
     cover_art_alt_text: values?.cover_art_alt_text?.trim() || "",
     social_share_title: values?.social_share_title?.trim() || "",
     social_share_description: values?.social_share_description?.trim() || "",
@@ -414,7 +468,38 @@ export function hydrateRelease(input: LegacyReleaseShape): ReleaseRecord {
     ),
     seo_title: input.seo_title?.trim() || input.seoTitle?.trim() || "",
     meta_description:
-      input.meta_description?.trim() || input.metaDescription?.trim() || "",
+      input.seo_description?.trim() ||
+      input.seoDescription?.trim() ||
+      input.meta_description?.trim() ||
+      input.metaDescription?.trim() ||
+      "",
+    seo_description:
+      input.seo_description?.trim() ||
+      input.seoDescription?.trim() ||
+      input.meta_description?.trim() ||
+      input.metaDescription?.trim() ||
+      "",
+    anime_franchise: input.anime_franchise?.trim() || input.animeFranchise?.trim() || "",
+    character_focus: input.character_focus?.trim() || input.characterFocus?.trim() || "",
+    youtube_video_id: extractYouTubeVideoId(
+      input.youtube_video_id ||
+        input.youtubeVideoId ||
+        input.featured_video_url ||
+        rawStreamingLinks?.youtube ||
+        input.youtube
+    ),
+    lyrics_en: input.lyrics_en ?? input.lyricsEn ?? "",
+    lyrics_fr: input.lyrics_fr ?? input.lyricsFr ?? "",
+    lyrics_es: input.lyrics_es ?? input.lyricsEs ?? "",
+    lore_breakdown: input.lore_breakdown ?? input.loreBreakdown ?? "",
+    featured_artists:
+      typeof (input.featured_artists ?? input.featuredArtists) === "string"
+        ? parseStoredFeaturedArtists(String(input.featured_artists ?? input.featuredArtists))
+        : normalizeFeaturedArtists(input.featured_artists ?? input.featuredArtists),
+    is_anime_rap:
+      typeof (input.is_anime_rap ?? input.isAnimeRap) === "boolean"
+        ? Boolean(input.is_anime_rap ?? input.isAnimeRap)
+        : normalizeReleaseType(input.type) === "nerdcore",
     cover_art_alt_text:
       input.cover_art_alt_text?.trim() || input.coverArtAltText?.trim() || "",
     social_share_title:

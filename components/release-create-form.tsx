@@ -6,29 +6,54 @@ import {ArrowLeft, PlusCircle} from "lucide-react";
 import Link from "next/link";
 
 import {adminFetch, getAdminErrorMessage} from "@/lib/admin-errors";
-import type {ReleaseType} from "@/lib/types";
+import type {FeaturedArtistCredit, ReleaseType} from "@/lib/types";
 import {parseCollaborators} from "@/lib/public-utils";
+import {ReleaseSeoLyricsPanel} from "@/components/release-seo-lyrics-panel";
 
 type CreateFormState = {
   title: string;
+  slug: string;
   type: ReleaseType;
   release_date: string;
   collaborator: boolean;
   collaborator_name: string;
   upc: string;
   isrc: string;
+  anime_franchise: string;
+  character_focus: string;
+  seo_title: string;
+  seo_description: string;
+  youtube_video_id: string;
+  lyrics_en: string;
+  lyrics_fr: string;
+  lyrics_es: string;
+  lore_breakdown: string;
+  featured_artists: FeaturedArtistCredit[];
+  is_anime_rap: boolean;
 };
 
 export function ReleaseCreateForm() {
   const router = useRouter();
   const [form, setForm] = useState<CreateFormState>({
     title: "",
+    slug: "",
     type: "nerdcore",
     release_date: "",
     collaborator: false,
     collaborator_name: "",
     upc: "",
-    isrc: ""
+    isrc: "",
+    anime_franchise: "",
+    character_focus: "",
+    seo_title: "",
+    seo_description: "",
+    youtube_video_id: "",
+    lyrics_en: "",
+    lyrics_fr: "",
+    lyrics_es: "",
+    lore_breakdown: "",
+    featured_artists: [],
+    is_anime_rap: true
   });
   const [collaborators, setCollaborators] = useState<string[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -256,6 +281,25 @@ export function ReleaseCreateForm() {
               />
             </label>
           </div>
+
+          <ReleaseSeoLyricsPanel
+            onChange={(patch) => setForm((current) => ({...current, ...patch}))}
+            title={form.title}
+            values={{
+              slug: form.slug,
+              anime_franchise: form.anime_franchise,
+              character_focus: form.character_focus,
+              seo_title: form.seo_title,
+              seo_description: form.seo_description,
+              youtube_video_id: form.youtube_video_id,
+              lyrics_en: form.lyrics_en,
+              lyrics_fr: form.lyrics_fr,
+              lyrics_es: form.lyrics_es,
+              lore_breakdown: form.lore_breakdown,
+              featured_artists: form.featured_artists,
+              is_anime_rap: form.is_anime_rap
+            }}
+          />
 
           {message ? (
             <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">

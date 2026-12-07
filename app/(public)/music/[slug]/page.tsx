@@ -25,9 +25,11 @@ import {PublicCollaboratorCredits} from "@/components/public-collaborator-credit
 
 import {PublicPlatformLinks} from "@/components/public-platform-links";
 import {BreakingBarzExperience} from "@/components/breaking-barz-experience";
+import {TrilingualLyricsTabs} from "@/components/trilingual-lyrics-tabs";
 import {PublicRelatedReleaseItem} from "@/components/public-related-release-item";
 import {ProjectTrackedLink} from "@/components/public-project-analytics";
 import {getPublicProjectPath} from "@/lib/public-projects";
+import {deriveReleaseLanguages, extractYouTubeVideoId} from "@/lib/release-seo";
 import {listPublicAnnotations} from "@/lib/repositories/fan-content";
 
 type ReleasePageParams = {
@@ -60,13 +62,28 @@ export async function generateMetadata({
     socialShareTitle
   } = getPublicReleaseDiscoveryMetadata(release);
 
+  const characterFocus = release.character_focus?.trim() || "";
+  const animeFranchise = release.anime_franchise?.trim() || "";
+  const computedSeoTitle = release.seo_title?.trim()
+    ? release.seo_title.trim()
+    : characterFocus
+      ? `${release.title} (${characterFocus} Anime Rap) | vvviruz`
+      : animeFranchise
+        ? `${release.title} (${animeFranchise} Anime Rap) | vvviruz`
+        : `${seoTitle} | vvviruz`;
+  const computedDescription = (
+    release.seo_description?.trim() ||
+    metaDescription ||
+    `Listen to ${release.title} by vvviruz${characterFocus ? ` inspired by ${characterFocus}` : ""}${animeFranchise ? ` (${animeFranchise})` : ""}. Official trilingual anime rap lyrics, video, and lore breakdown.`
+  ).slice(0, 160);
+
   return {
-    title: seoTitle,
-    description: metaDescription,
+    title: {absolute: computedSeoTitle},
+    description: computedDescription,
     alternates: {canonical: `/music/${encodeURIComponent(release.slug)}`},
     openGraph: {
-      title: socialShareTitle,
-      description: socialShareDescription,
+      title: socialShareTitle || computedSeoTitle,
+      description: socialShareDescription || computedDescription,
       url: `/music/${encodeURIComponent(release.slug)}`,
       images: release.cover_art_path
         ? [
@@ -79,8 +96,8 @@ export async function generateMetadata({
     },
     twitter: {
       card: release.cover_art_path ? "summary_large_image" : "summary",
-      title: socialShareTitle,
-      description: socialShareDescription,
+      title: socialShareTitle || computedSeoTitle,
+      description: socialShareDescription || computedDescription,
       images: release.cover_art_path ? [release.cover_art_path] : []
     }
   };
@@ -103,19 +120,28 @@ export default async function PublicReleaseDetailPage({
   }
 
   const [relatedReleases, annotations] = await Promise.all([
-    getRelatedPublishedReleases(release.id, release.type),
+    getRelatedPublishedReleases(release.id, release.type, release.anime_franchise),
     listPublicAnnotations(release.id)
   ]);
   const eligibleProjectSlugs = new Set<string>(eligibleProjects.map((project) => project.slug));
   const projectCategories = release.categories.filter((category) =>
     eligibleProjectSlugs.has(category.slug)
   );
-  const youtubeEmbedUrl = getYouTubeEmbedUrl(
-    release.featured_video_url || release.youtube_url
+  const youtubeVideoId = extractYouTubeVideoId(
+    release.youtube_video_id || release.featured_video_url || release.youtube_url
   );
+  const youtubeEmbedUrl =
+    (youtubeVideoId ? `https://www.youtube.com/embed/${youtubeVideoId}` : null) ||
+    getYouTubeEmbedUrl(release.featured_video_url || release.youtube_url);
   const {coverArtAltText} = getPublicReleaseDiscoveryMetadata(release);
   const aboutText = (release.public_long_description || release.public_description || "").trim();
-  const languages = release.languages ?? [];
+  const derivedLangs = deriveReleaseLanguages({
+    languages: release.languages,
+    lyrics_en: release.lyrics_en,
+    lyrics_fr: release.lyrics_fr,
+    lyrics_es: release.lyrics_es
+  });
+  const languages = release.languages?.length ? release.languages : derivedLangs.map((l) => l.toUpperCase());
   const genres = release.genres ?? [];
   const moods = release.moods ?? [];
   const themes = release.themes ?? [];
@@ -123,21 +149,27 @@ export default async function PublicReleaseDetailPage({
   const inspirationContext = release.inspiration_context?.trim() || "";
   const trackProfileSummary = inspirationContext || aboutText;
   const profileRows = [
+    ...(release.anime_franchise?.trim() ? [{label: "Anime Franchise", values: [release.anime_franchise.trim()]}] : []),
+    ...(release.character_focus?.trim() ? [{label: "Character Focus", values: [release.character_focus.trim()]}] : []),
     {label: "Language", values: languages},
     {
       label: "Genre",
       values:
         genres.length > 0
           ? genres
-          : [release.type === "nerdcore" ? "Nerdcore" : "Hip-Hop/Rap"]
+          : [release.is_anime_rap || release.type === "nerdcore" ? "Anime Rap / Nerdcore" : "Hip-Hop/Rap"]
     },
     {label: "Mood", values: moods},
     {label: "Themes", values: themes},
     {label: "Best for", values: listenerContexts}
   ].filter((row) => row.values.length > 0);
+  const hasTrilingualLyrics = Boolean(
+    release.lyrics_en?.trim() || release.lyrics_fr?.trim() || release.lyrics_es?.trim()
+  );
   const hasPublicLyrics = release.public_lyrics_enabled && Boolean(release.lyrics.trim());
+  const hasLoreBreakdown = Boolean(release.lore_breakdown?.trim());
   const hasRelatedReleases = relatedReleases.length > 0;
-  const hasRightRail = Boolean(youtubeEmbedUrl) || hasRelatedReleases;
+  const hasRightRail = Boolean(youtubeEmbedUrl) || hasRelatedReleases || release.is_anime_rap;
   const content = siteSettings.site_content.release;
   const platformLabels = {
     spotify: siteSettings.site_content.platforms.spotify_label,
@@ -160,10 +192,31 @@ export default async function PublicReleaseDetailPage({
     ) : null}
     {hasRelatedReleases ? (
       <section aria-labelledby="related-releases-heading" className="space-y-4">
-        <div className="flex items-end justify-between gap-4"><div><p className="public-eyebrow">{content.related_releases_eyebrow}</p><h2 className="public-heading mt-2 text-2xl font-semibold" id="related-releases-heading">{content.related_releases_heading}</h2></div><Link className="shrink-0 border-b border-transparent pb-1 text-xs font-semibold text-[#e3c16e] transition hover:border-[rgba(246,201,69,0.7)] hover:text-[#fff2c8]" href="/music">{content.related_releases_view_all_label}</Link></div>
+        <div className="flex items-end justify-between gap-4">
+          <div>
+            <p className="public-eyebrow">
+              {release.anime_franchise?.trim() ? `More ${release.anime_franchise.trim()} & Related` : content.related_releases_eyebrow}
+            </p>
+            <h2 className="public-heading mt-2 text-2xl font-semibold" id="related-releases-heading">
+              {content.related_releases_heading}
+            </h2>
+          </div>
+          <Link className="shrink-0 border-b border-transparent pb-1 text-xs font-semibold text-[#f2c85b] transition hover:border-[rgba(242,200,91,0.7)] hover:text-[#ffd970]" href="/anime-rap">
+            Anime Rap Hub
+          </Link>
+        </div>
         <div className="space-y-3">{relatedReleases.map((relatedRelease)=><PublicRelatedReleaseItem fallbackText={siteSettings.artist_name} key={relatedRelease.id} platformLabels={platformLabels} release={relatedRelease}/>)}</div>
       </section>
     ) : null}
+    <div className="public-panel px-5 py-5">
+      <p className="public-eyebrow">Catalog Pillar</p>
+      <p className="mt-2 text-sm text-[#c8d0d9]">
+        Explore the complete trilingual anime rap catalog grouped by franchise.
+      </p>
+      <Link className="mt-3 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-[#f2c85b] hover:text-[#ffd970]" href="/anime-rap">
+        Browse All Anime Rap Tracks &rarr;
+      </Link>
+    </div>
   </> : null;
 
   return (
@@ -237,13 +290,54 @@ export default async function PublicReleaseDetailPage({
                 {release.title}
               </h1>
 
-              {release.collaborator && release.collaborator_name.trim() ? (
-                <p className="mt-4 text-sm font-semibold text-[#e3c16e]">
+              {release.featured_artists && release.featured_artists.length > 0 ? (
+                <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
+                  <span className="font-mono text-xs uppercase tracking-[0.16em] text-[#9aa2ae]">
+                    Feat.
+                  </span>
+                  {release.featured_artists.map((artist, index) =>
+                    artist.url ? (
+                      <a
+                        className="font-semibold text-[#f2c85b] underline-offset-4 hover:text-[#ffd970] hover:underline"
+                        href={artist.url}
+                        key={`${artist.name}-${index}`}
+                        rel="noopener noreferrer"
+                        target="_blank"
+                      >
+                        {artist.name}
+                      </a>
+                    ) : (
+                      <span className="font-semibold text-[#f5f3ee]" key={`${artist.name}-${index}`}>
+                        {artist.name}
+                      </span>
+                    )
+                  )}
+                </div>
+              ) : release.collaborator && release.collaborator_name.trim() ? (
+                <p className="mt-4 text-sm font-semibold text-[#f2c85b]">
                   <PublicCollaboratorCredits
                     collaboratorName={release.collaborator_name}
                     profiles={release.collaborator_profiles}
                   />
                 </p>
+              ) : null}
+
+              {release.anime_franchise?.trim() || release.character_focus?.trim() ? (
+                <div className="mt-4 flex flex-wrap items-center gap-2">
+                  {release.anime_franchise?.trim() ? (
+                    <Link
+                      className="rounded-full border border-[rgba(242,200,91,0.4)] bg-[rgba(242,200,91,0.12)] px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#f2c85b] transition hover:border-[#f2c85b]"
+                      href="/anime-rap"
+                    >
+                      {release.anime_franchise.trim()}
+                    </Link>
+                  ) : null}
+                  {release.character_focus?.trim() ? (
+                    <span className="rounded-full border border-white/15 bg-white/[0.04] px-3 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#f5f3ee]">
+                      {release.character_focus.trim()}
+                    </span>
+                  ) : null}
+                </div>
               ) : null}
 
               {release.categories.length > 0 ? (
@@ -320,7 +414,57 @@ export default async function PublicReleaseDetailPage({
           </div>
         </section>
 
-        {hasPublicLyrics ? <BreakingBarzExperience annotations={annotations} lyrics={release.lyrics} lyricsHeading={content.lyrics_heading} rail={hasRightRail ? rightRail : null} releaseId={release.id} releaseTitle={release.title}/> : hasRightRail ? <aside className="mx-auto max-w-2xl space-y-10">{rightRail}</aside> : null}
+        {hasTrilingualLyrics ? (
+          <div className="grid gap-10 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)] lg:items-start">
+            <div className="space-y-8">
+              <TrilingualLyricsTabs
+                lyricsEn={release.lyrics_en}
+                lyricsEs={release.lyrics_es}
+                lyricsFr={release.lyrics_fr}
+                trackTitle={release.title}
+              />
+              {hasLoreBreakdown ? (
+                <section aria-labelledby="lore-breakdown-heading" className="public-panel px-5 py-7 sm:px-8 sm:py-8">
+                  <p className="public-eyebrow">Lore &amp; Bars Breakdown</p>
+                  <h2 className="public-heading mt-2 text-2xl font-semibold" id="lore-breakdown-heading">
+                    Wordplay, Punchlines &amp; Anime References
+                  </h2>
+                  <div className="mt-5 whitespace-pre-wrap text-sm leading-7 text-[#d4dae3]">
+                    {release.lore_breakdown}
+                  </div>
+                </section>
+              ) : null}
+            </div>
+            {hasRightRail ? <aside className="space-y-8">{rightRail}</aside> : null}
+          </div>
+        ) : (
+          <>
+            {hasPublicLyrics ? (
+              <BreakingBarzExperience
+                annotations={annotations}
+                lyrics={release.lyrics}
+                lyricsHeading={content.lyrics_heading}
+                rail={hasRightRail ? rightRail : null}
+                releaseId={release.id}
+                releaseTitle={release.title}
+              />
+            ) : hasRightRail ? (
+              <aside className="mx-auto max-w-2xl space-y-10">{rightRail}</aside>
+            ) : null}
+
+            {hasLoreBreakdown ? (
+              <section aria-labelledby="lore-breakdown-heading" className="public-panel px-5 py-7 sm:px-8 sm:py-8">
+                <p className="public-eyebrow">Lore &amp; Bars Breakdown</p>
+                <h2 className="public-heading mt-2 text-2xl font-semibold" id="lore-breakdown-heading">
+                  Wordplay, Punchlines &amp; Anime References
+                </h2>
+                <div className="mt-5 whitespace-pre-wrap text-sm leading-7 text-[#d4dae3]">
+                  {release.lore_breakdown}
+                </div>
+              </section>
+            ) : null}
+          </>
+        )}
       </div>
     </main>
   );

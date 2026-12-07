@@ -12,6 +12,7 @@ import {
 import {PUBLIC_CACHE_TAGS} from "@/lib/public-cache-tags";
 import type {PublicReleaseRecord, ReleaseType, SiteSettingsRecord} from "@/lib/types";
 import {parseStoredReleaseContext} from "@/lib/release-context";
+import {parseStoredFeaturedArtists} from "@/lib/release-seo";
 
 import {listPublicReleaseCategories} from "@/lib/repositories/release-categories";
 import {readSiteSettings} from "@/lib/repositories/site-settings";
@@ -54,6 +55,15 @@ type PublicReleaseModel = Prisma.ReleaseGetPayload<{
     listenerContexts: true;
     seoTitle: true;
     metaDescription: true;
+    animeFranchise: true;
+    characterFocus: true;
+    youtubeVideoId: true;
+    lyricsEn: true;
+    lyricsFr: true;
+    lyricsEs: true;
+    loreBreakdown: true;
+    featuredArtists: true;
+    isAnimeRap: true;
     coverArtAltText: true;
     socialShareTitle: true;
     socialShareDescription: true;
@@ -129,6 +139,15 @@ const publicReleaseSelect = {
   listenerContexts: true,
   seoTitle: true,
   metaDescription: true,
+  animeFranchise: true,
+  characterFocus: true,
+  youtubeVideoId: true,
+  lyricsEn: true,
+  lyricsFr: true,
+  lyricsEs: true,
+  loreBreakdown: true,
+  featuredArtists: true,
+  isAnimeRap: true,
   coverArtAltText: true,
   socialShareTitle: true,
   socialShareDescription: true,
@@ -203,6 +222,16 @@ async function toPublicRelease(release: PublicReleaseModel): Promise<PublicRelea
     listener_contexts: parseStoredReleaseContext(release.listenerContexts),
     seo_title: release.seoTitle || "",
     meta_description: release.metaDescription || "",
+    seo_description: release.metaDescription || "",
+    anime_franchise: release.animeFranchise || "",
+    character_focus: release.characterFocus || "",
+    youtube_video_id: release.youtubeVideoId || "",
+    lyrics_en: release.lyricsEn || "",
+    lyrics_fr: release.lyricsFr || "",
+    lyrics_es: release.lyricsEs || "",
+    lore_breakdown: release.loreBreakdown || "",
+    featured_artists: parseStoredFeaturedArtists(release.featuredArtists),
+    is_anime_rap: release.isAnimeRap,
     cover_art_alt_text: release.coverArtAltText || "",
     social_share_title: release.socialShareTitle || "",
     social_share_description: release.socialShareDescription || "",
@@ -687,7 +716,7 @@ export async function getPublishedReleaseBySlug(slug: string) {
 }
 
 const getCachedRelatedPublishedReleases = unstable_cache(
-  async (releaseId: string, type: ReleaseType) => {
+  async (releaseId: string, type: ReleaseType, animeFranchise = "") => {
   const categoryAssignments = await prisma.releaseCategoryAssignment.findMany({
     where: {
       releaseId
@@ -699,12 +728,32 @@ const getCachedRelatedPublishedReleases = unstable_cache(
   const categoryIds = categoryAssignments.map((assignment) => assignment.categoryId);
   const relatedReleases: PublicReleaseModel[] = [];
   const relatedReleaseIds = new Set<string>([releaseId]);
+  const cleanFranchise = animeFranchise.trim();
 
-  if (categoryIds.length > 0) {
+  if (cleanFranchise) {
+    const sameFranchise = await prisma.release.findMany({
+      where: {
+        id: {not: releaseId},
+        catalogScope: "VVVIRUZ",
+        isPublished: true,
+        animeFranchise: cleanFranchise
+      },
+      select: publicReleaseSelect,
+      orderBy: newestPublicReleaseOrder,
+      take: 3
+    });
+
+    for (const release of sameFranchise) {
+      relatedReleases.push(release);
+      relatedReleaseIds.add(release.id);
+    }
+  }
+
+  if (relatedReleases.length < 3 && categoryIds.length > 0) {
     const sameCategory = await prisma.release.findMany({
       where: {
         id: {
-          not: releaseId
+          notIn: Array.from(relatedReleaseIds)
         },
         catalogScope: "VVVIRUZ",
         isPublished: true,
@@ -718,7 +767,7 @@ const getCachedRelatedPublishedReleases = unstable_cache(
       },
       select: publicReleaseSelect,
       orderBy: newestPublicReleaseOrder,
-      take: 3
+      take: 3 - relatedReleases.length
     });
 
     for (const release of sameCategory) {
@@ -767,14 +816,42 @@ const getCachedRelatedPublishedReleases = unstable_cache(
 
   return Promise.all([...relatedReleases, ...recentFallback].map(toPublicRelease));
   },
-  ["public-related-releases-v2"],
+  ["public-related-releases-v3"],
   {
     tags: [PUBLIC_CACHE_TAGS.releases, PUBLIC_CACHE_TAGS.releaseCategories]
   }
 );
 
-export async function getRelatedPublishedReleases(releaseId: string, type: ReleaseType) {
-  return getCachedRelatedPublishedReleases(releaseId, type);
+export async function getRelatedPublishedReleases(
+  releaseId: string,
+  type: ReleaseType,
+  animeFranchise?: string
+) {
+  return getCachedRelatedPublishedReleases(releaseId, type, animeFranchise || "");
+}
+
+const getCachedPublishedAnimeRapReleases = unstable_cache(
+  async () => {
+    const releases = await prisma.release.findMany({
+      where: {
+        catalogScope: "VVVIRUZ",
+        isPublished: true,
+        isAnimeRap: true
+      },
+      select: publicReleaseSelect,
+      orderBy: newestPublicReleaseOrder
+    });
+
+    return Promise.all(releases.map(toPublicRelease));
+  },
+  ["public-anime-rap-releases-v1"],
+  {
+    tags: [PUBLIC_CACHE_TAGS.releases, PUBLIC_CACHE_TAGS.releaseCategories]
+  }
+);
+
+export async function getPublishedAnimeRapReleases() {
+  return getCachedPublishedAnimeRapReleases();
 }
 
 const getCachedPublishedReleaseSlugs = unstable_cache(

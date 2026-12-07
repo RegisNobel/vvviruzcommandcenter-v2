@@ -28,6 +28,24 @@ const createReleaseSchema = z.object({
   isrc: z.string().default(""),
   seo_title: plainMetadataField,
   meta_description: plainMetadataField,
+  seo_description: plainMetadataField,
+  slug: z.string().default(""),
+  anime_franchise: plainMetadataField,
+  character_focus: plainMetadataField,
+  youtube_video_id: z.string().default(""),
+  lyrics_en: z.string().default(""),
+  lyrics_fr: z.string().default(""),
+  lyrics_es: z.string().default(""),
+  lore_breakdown: z.string().default(""),
+  featured_artists: z
+    .array(
+      z.object({
+        name: z.string(),
+        url: z.string().optional()
+      })
+    )
+    .default([]),
+  is_anime_rap: z.boolean().default(true),
   cover_art_alt_text: plainMetadataField,
   social_share_title: plainMetadataField,
   social_share_description: plainMetadataField,

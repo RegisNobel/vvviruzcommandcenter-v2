@@ -84,7 +84,10 @@ export async function PUT(
     );
     const release = {
       ...hydratedRelease,
-      lyrics: normalizeLyrics(hydratedRelease.lyrics)
+      lyrics: normalizeLyrics(hydratedRelease.lyrics),
+      lyrics_en: normalizeLyrics(hydratedRelease.lyrics_en),
+      lyrics_fr: normalizeLyrics(hydratedRelease.lyrics_fr),
+      lyrics_es: normalizeLyrics(hydratedRelease.lyrics_es)
     };
 
     const malformedDiscoveryField = discoveryMetadataFields.find(
@@ -138,6 +141,7 @@ export async function PUT(
       await submitIndexNowUrls([
         releasePath,
         "/music",
+        ...(normalized.is_anime_rap ? ["/anime-rap"] : []),
         "/sitemap.xml"
       ]);
     }

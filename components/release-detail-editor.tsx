@@ -20,6 +20,7 @@ const ReleaseIntelligencePanel = dynamic(
 import {StickyActionDock} from "@/components/sticky-action-dock";
 import {LyricsContent} from "@/components/lyrics-content";
 import {ReleaseAnnotationsEditor} from "@/components/release-annotations-editor";
+import {ReleaseSeoLyricsPanel} from "@/components/release-seo-lyrics-panel";
 import {
   Activity,
   AlertTriangle,
@@ -1812,6 +1813,33 @@ export function ReleaseDetailEditor({
                     </div>
                   </div>
                 </div>
+
+                <ReleaseSeoLyricsPanel
+                  onChange={(patch) =>
+                    updateRelease((current) => ({
+                      ...current,
+                      ...patch,
+                      ...(patch.seo_description !== undefined
+                        ? {meta_description: patch.seo_description}
+                        : {})
+                    }))
+                  }
+                  title={release.title}
+                  values={{
+                    slug: release.slug,
+                    anime_franchise: release.anime_franchise,
+                    character_focus: release.character_focus,
+                    seo_title: release.seo_title,
+                    seo_description: release.seo_description || release.meta_description,
+                    youtube_video_id: release.youtube_video_id,
+                    lyrics_en: release.lyrics_en,
+                    lyrics_fr: release.lyrics_fr,
+                    lyrics_es: release.lyrics_es,
+                    lore_breakdown: release.lore_breakdown,
+                    featured_artists: release.featured_artists,
+                    is_anime_rap: release.is_anime_rap
+                  }}
+                />
 
                 <label className="rounded-xl border border-edge bg-surface-elevated px-4 py-4">
                   <span className="flex items-center gap-3 text-sm font-semibold text-ink">

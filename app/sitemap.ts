@@ -26,6 +26,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     ]);
   const stablePaths = new Set([
     "/",
+    "/anime-rap",
     "/music",
     "/projects",
     "/artists",
@@ -48,8 +49,18 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     stablePaths.add("/breaking-barz");
   }
 
+  const latestReleaseDate = releases.reduce<Date | undefined>(
+    (latest, item) => (!latest || item.updatedOn > latest ? item.updatedOn : latest),
+    undefined
+  );
+
   return [
-    ...Array.from(stablePaths).map((path) => ({url: getPublicSiteUrl(path)})),
+    ...Array.from(stablePaths).map((path) => ({
+      url: getPublicSiteUrl(path),
+      ...(latestReleaseDate && (path === "/" || path === "/anime-rap" || path === "/music")
+        ? {lastModified: latestReleaseDate}
+        : {})
+    })),
     ...projects.map((project) => ({
       url: getPublicSiteUrl(getPublicProjectPath(project.slug)),
       lastModified: project.updatedAt

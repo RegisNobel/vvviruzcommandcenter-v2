@@ -427,6 +427,11 @@ export type SiteContentSettings = {
   };
 };
 
+export type FeaturedArtistCredit = {
+  name: string;
+  url?: string;
+};
+
 export type ReleaseRecord = {
   id: string;
   title: string;
@@ -457,6 +462,16 @@ export type ReleaseRecord = {
   listener_contexts: string[];
   seo_title: string;
   meta_description: string;
+  seo_description: string;
+  anime_franchise: string;
+  character_focus: string;
+  youtube_video_id: string;
+  lyrics_en: string;
+  lyrics_fr: string;
+  lyrics_es: string;
+  lore_breakdown: string;
+  featured_artists: FeaturedArtistCredit[];
+  is_anime_rap: boolean;
   cover_art_alt_text: string;
   social_share_title: string;
   social_share_description: string;
@@ -546,6 +561,16 @@ export type PublicReleaseRecord = {
   listener_contexts: string[];
   seo_title: string;
   meta_description: string;
+  seo_description: string;
+  anime_franchise: string;
+  character_focus: string;
+  youtube_video_id: string;
+  lyrics_en: string;
+  lyrics_fr: string;
+  lyrics_es: string;
+  lore_breakdown: string;
+  featured_artists: FeaturedArtistCredit[];
+  is_anime_rap: boolean;
   cover_art_alt_text: string;
   social_share_title: string;
   social_share_description: string;

@@ -89,6 +89,15 @@ model Release {
   listenerContexts        String                      @default("[]")
   seoTitle                String                      @default("")
   metaDescription         String                      @default("")
+  animeFranchise          String                      @default("")
+  characterFocus          String                      @default("")
+  youtubeVideoId          String                      @default("")
+  lyricsEn                String                      @default("")
+  lyricsFr                String                      @default("")
+  lyricsEs                String                      @default("")
+  loreBreakdown           String                      @default("")
+  featuredArtists         String                      @default("[]")
+  isAnimeRap              Boolean                     @default(true)
   coverArtAltText         String                      @default("")
   socialShareTitle        String                      @default("")
   socialShareDescription  String                      @default("")
@@ -141,6 +150,7 @@ model Release {
   @@index([isFeatured, releaseDate])
   @@index([catalogScope, isPublished, releaseDate])
   @@index([primaryArtistProfileId, updatedOn])
+  @@index([isAnimeRap, isPublished, animeFranchise])
 }
 
 model ReleaseCategory {
