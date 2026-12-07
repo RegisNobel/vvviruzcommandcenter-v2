@@ -425,6 +425,16 @@ export type SiteContentSettings = {
     usage_options: string[];
     deadline_options: string[];
   };
+  anime_rap: AnimeRapHubSettings;
+};
+
+export type AnimeRapHubSettings = {
+  eyebrow: string;
+  heading: string;
+  intro: string;
+  seo_title: string;
+  seo_description: string;
+  franchise_order: string[];
 };
 
 export type FeaturedArtistCredit = {

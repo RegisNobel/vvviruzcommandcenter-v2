@@ -522,7 +522,17 @@ const siteSettingsSchema = z.object({
       budget_options: uniqueTextOptionsSchema,
       usage_options: uniqueTextOptionsSchema,
       deadline_options: uniqueTextOptionsSchema
-    })
+    }),
+    anime_rap: z
+      .object({
+        eyebrow: z.string().default(""),
+        heading: z.string().default(""),
+        intro: z.string().default(""),
+        seo_title: z.string().default(""),
+        seo_description: z.string().default(""),
+        franchise_order: z.array(z.string().trim().min(1).max(80)).max(40).default([])
+      })
+      .optional()
   }),
   created_on: z.string().default(""),
   updated_on: z.string().default("")
@@ -626,6 +636,7 @@ export async function PUT(request: Request) {
   }
 
   try {
+    const existingSettings = await readSiteSettings();
     const siteSettings = await writeSiteSettings({
       ...parsed.data,
       site_content: {
@@ -635,7 +646,8 @@ export async function PUT(request: Request) {
           built_for_motion_release_id: builtForMotionReleaseIds[0] ?? "",
           built_for_motion_release_ids: builtForMotionReleaseIds
         },
-        exclusive: normalizeExclusiveDeliverySettings(parsed.data.site_content.exclusive)
+        exclusive: normalizeExclusiveDeliverySettings(parsed.data.site_content.exclusive),
+        anime_rap: parsed.data.site_content.anime_rap ?? existingSettings.site_content.anime_rap
       }
     });
 

@@ -1,4 +1,5 @@
 import {prisma} from "@/lib/db/prisma";
+import {DEFAULT_FRANCHISE_ORDER} from "@/lib/anime-rap-catalog";
 import {parseJson, serializeJson, toDate} from "@/lib/db/serialization";
 import {
   DEFAULT_BRAND_PILLAR_ICON_FILES,
@@ -525,6 +526,16 @@ function createDefaultSiteContent(): SiteContentSettings {
       "1 month",
       "Specific date"
     ]
+  },
+  anime_rap: {
+    eyebrow: "Official Pillar Catalog · EN / FR / ES",
+    heading: "Anime Rap & Trilingual Nerdcore",
+    intro:
+      "Every track in this catalog blends sharp hip-hop lyricism with anime worlds, iconic characters, and gym-ready cadence across English, French, and Spanish. Click any song for streaming links, trilingual lyrics, YouTube visuals, and lore bar breakdowns.",
+    seo_title: "Anime Rap Music & Trilingual Nerdcore Catalog | vvviruz",
+    seo_description:
+      "Explore vvviruz's trilingual anime rap and nerdcore catalog in English, French, and Spanish. Grouped by anime franchise with official lyrics and lore.",
+    franchise_order: [...DEFAULT_FRANCHISE_ORDER]
   }
 };
 }
@@ -835,8 +846,41 @@ function mergeSiteContentDefaults(input?: Partial<SiteContentSettings> | null): 
         input?.commissions?.deadline_options,
         defaults.commissions.deadline_options
       )
+    },
+    anime_rap: {
+      eyebrow: input?.anime_rap?.eyebrow?.trim() || defaults.anime_rap.eyebrow,
+      heading: input?.anime_rap?.heading?.trim() || defaults.anime_rap.heading,
+      intro: input?.anime_rap?.intro?.trim() || defaults.anime_rap.intro,
+      seo_title: input?.anime_rap?.seo_title?.trim() || defaults.anime_rap.seo_title,
+      seo_description:
+        input?.anime_rap?.seo_description?.trim() || defaults.anime_rap.seo_description,
+      franchise_order: normalizeFranchiseOrder(
+        input?.anime_rap?.franchise_order,
+        defaults.anime_rap.franchise_order
+      )
     }
   };
+}
+
+function normalizeFranchiseOrder(
+  values: string[] | undefined,
+  fallback: string[]
+) {
+  if (!values?.length) {
+    return fallback;
+  }
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+  for (const raw of values) {
+    const clean = raw.trim();
+    if (!clean) continue;
+    const key = clean.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    normalized.push(clean);
+    if (normalized.length >= 40) break;
+  }
+  return normalized.length ? normalized : fallback;
 }
 
 function createDefaultSiteSettings(): SiteSettingsRecord {

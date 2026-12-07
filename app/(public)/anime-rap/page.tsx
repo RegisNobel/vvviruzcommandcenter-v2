@@ -10,30 +10,31 @@ import {getPublicSiteUrl} from "@/lib/public-site-url";
 import {PUBLIC_MUSIC_GROUP_ID} from "@/lib/public-site-schema";
 import {formatPublicReleaseDate, getPublicReleaseDiscoveryMetadata} from "@/lib/public-utils";
 import {deriveReleaseLanguages} from "@/lib/release-seo";
-import {getPublishedAnimeRapReleases} from "@/lib/repositories/public-site";
+import {getPublishedAnimeRapReleases, getSiteSettings} from "@/lib/repositories/public-site";
 import type {PublicReleaseRecord} from "@/lib/types";
 import {slugify} from "@/lib/utils";
 
-const PILLAR_TITLE = "Anime Rap Music & Trilingual Nerdcore Catalog | vvviruz";
-const PILLAR_DESCRIPTION =
-  "Explore vvviruz's complete anime rap and trilingual nerdcore catalog in English, French, and Spanish. Character-driven tracks grouped by anime franchise with official lyrics and lore breakdowns.";
+export async function generateMetadata(): Promise<Metadata> {
+  const siteSettings = await getSiteSettings();
+  const hub = siteSettings.site_content.anime_rap;
 
-export const metadata: Metadata = {
-  title: {absolute: PILLAR_TITLE},
-  description: PILLAR_DESCRIPTION,
-  alternates: {canonical: "/anime-rap"},
-  openGraph: {
-    type: "website",
-    title: PILLAR_TITLE,
-    description: PILLAR_DESCRIPTION,
-    url: "/anime-rap"
-  },
-  twitter: {
-    card: "summary",
-    title: PILLAR_TITLE,
-    description: PILLAR_DESCRIPTION
-  }
-};
+  return {
+    title: {absolute: hub.seo_title},
+    description: hub.seo_description,
+    alternates: {canonical: "/anime-rap"},
+    openGraph: {
+      type: "website",
+      title: hub.seo_title,
+      description: hub.seo_description,
+      url: "/anime-rap"
+    },
+    twitter: {
+      card: "summary",
+      title: hub.seo_title,
+      description: hub.seo_description
+    }
+  };
+}
 
 type FranchiseGroup = {
   name: string;
@@ -41,9 +42,15 @@ type FranchiseGroup = {
   tracks: PublicReleaseRecord[];
 };
 
-function groupByFranchise(tracks: PublicReleaseRecord[]): FranchiseGroup[] {
+function groupByFranchise(
+  tracks: PublicReleaseRecord[],
+  franchiseOrder: string[]
+): FranchiseGroup[] {
   const buckets = new Map<string, PublicReleaseRecord[]>();
   const fallbackLabel = "More Anime Rap";
+  const rankMap = new Map<string, number>(
+    franchiseOrder.map((name, index) => [name.trim().toLowerCase(), index])
+  );
 
   for (const track of tracks) {
     const key = track.anime_franchise?.trim() || fallbackLabel;
@@ -56,6 +63,11 @@ function groupByFranchise(tracks: PublicReleaseRecord[]): FranchiseGroup[] {
     .sort(([a], [b]) => {
       if (a === fallbackLabel) return 1;
       if (b === fallbackLabel) return -1;
+      const rankA = rankMap.get(a.toLowerCase());
+      const rankB = rankMap.get(b.toLowerCase());
+      if (rankA !== undefined && rankB !== undefined) return rankA - rankB;
+      if (rankA !== undefined) return -1;
+      if (rankB !== undefined) return 1;
       return a.localeCompare(b);
     })
     .map(([name, groupTracks]) => ({
@@ -66,8 +78,12 @@ function groupByFranchise(tracks: PublicReleaseRecord[]): FranchiseGroup[] {
 }
 
 export default async function AnimeRapPillarPage() {
-  const tracks = await getPublishedAnimeRapReleases();
-  const groups = groupByFranchise(tracks);
+  const [tracks, siteSettings] = await Promise.all([
+    getPublishedAnimeRapReleases(),
+    getSiteSettings()
+  ]);
+  const hub = siteSettings.site_content.anime_rap;
+  const groups = groupByFranchise(tracks, hub.franchise_order);
   const canonicalUrl = getPublicSiteUrl("/anime-rap");
 
   const pillarJsonLd = {
@@ -77,8 +93,8 @@ export default async function AnimeRapPillarPage() {
         "@type": "CollectionPage",
         "@id": `${canonicalUrl}#page`,
         url: canonicalUrl,
-        name: PILLAR_TITLE,
-        description: PILLAR_DESCRIPTION,
+        name: hub.seo_title,
+        description: hub.seo_description,
         about: {
           "@type": "MusicGroup",
           "@id": PUBLIC_MUSIC_GROUP_ID,
@@ -140,12 +156,12 @@ export default async function AnimeRapPillarPage() {
         <header className="public-panel relative overflow-hidden px-6 py-9 sm:px-10 sm:py-12">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_88%_20%,rgba(242,200,91,0.16),transparent_38%)]" />
           <div className="relative max-w-4xl space-y-5">
-            <p className="public-eyebrow">Official Pillar Catalog · EN / FR / ES</p>
+            <p className="public-eyebrow">{hub.eyebrow}</p>
             <h1 className="public-heading text-4xl font-bold tracking-tight sm:text-6xl">
-              Anime Rap &amp; Trilingual Nerdcore
+              {hub.heading}
             </h1>
             <p className="max-w-3xl text-base leading-7 text-[#d4dae3]">
-              Every track in this catalog blends sharp hip-hop lyricism with anime worlds, iconic characters, and gym-ready cadence across English, French, and Spanish. Click any song for streaming links, trilingual lyrics, YouTube visuals, and lore bar breakdowns.
+              {hub.intro}
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <span className="rounded-full border border-[rgba(242,200,91,0.45)] bg-[rgba(242,200,91,0.12)] px-3.5 py-1 font-mono text-xs font-semibold text-[#f2c85b]">

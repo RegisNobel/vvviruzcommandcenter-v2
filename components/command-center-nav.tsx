@@ -12,6 +12,7 @@ const navItems = [
   {href: "/admin/promo", label: "Growth & Promo"},
   {href: "/admin/audience", label: "Audience"},
   {href: "/admin/site", label: "Public Site"},
+  {href: "/admin/anime-rap", label: "Anime Rap Hub"},
   {href: "/admin/fan-content", label: "Fan Content"},
   {href: "/admin/breaking-barz", label: "Breaking Barz"},
   {href: "/admin/commissions", label: "Commissions"},
