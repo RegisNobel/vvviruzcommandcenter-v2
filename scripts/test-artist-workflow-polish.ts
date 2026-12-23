@@ -11,18 +11,28 @@ import {
   readArtistIntakeForAdmin,
   saveArtistIntakeResponse
 } from "../lib/repositories/artist-intakes";
+import {getArtistFeaturedItemHref} from "../lib/artist-profiles";
 import {
   createArtistPreviewVersion,
+  linkReleaseArtistCredit,
+  listLinkableVvviruzReleasesForArtist,
   publishArtistProfile,
   readArtistPreviewByToken,
+  readArtistPreviewEditorialRelease,
+  readArtistProfileForAdmin,
   readPublishedArtistProfile,
   recordArtistProfileApproval,
   revokeArtistPreviewVersion,
-  saveArtistProfile
+  saveArtistProfile,
+  unlinkReleaseArtistCredit
 } from "../lib/repositories/artist-profiles";
+import {createEmptyRelease} from "../lib/releases";
+import {saveRelease} from "../lib/repositories/releases";
 
 const runId = crypto.randomUUID();
 const profileId = `workflow-polish-${runId}`;
+const sharedArtistId = `workflow-credit-artist-${runId}`;
+let sharedReleaseId = "";
 let convertedProfileId = "";
 let intakeId = "";
 
@@ -30,7 +40,10 @@ async function cleanup() {
   if (intakeId) {
     await prisma.artistIntake.deleteMany({where: {id: intakeId}});
   }
-  for (const id of [convertedProfileId, profileId].filter(Boolean)) {
+  if (sharedReleaseId) {
+    await prisma.release.deleteMany({where: {id: sharedReleaseId}});
+  }
+  for (const id of [convertedProfileId, profileId, sharedArtistId].filter(Boolean)) {
     await prisma.artistProfile.deleteMany({where: {id}});
     await prisma.release.deleteMany({
       where: {id: {startsWith: `artist-intake-${intakeId}-`}}
@@ -151,6 +164,106 @@ try {
   assert.equal(convertedProfile.primaryReleases.length, 1);
   assert.equal(convertedProfile.primaryReleases[0]?.isPublished, false);
   assert.equal(convertedProfile.versions.length, 0);
+
+  const sharedRelease = createEmptyRelease({
+    title: `Shared Credit Track ${runId.slice(0, 6)}`,
+    slug: `shared-credit-track-${runId.slice(0, 8)}`,
+    catalog_scope: "VVVIRUZ",
+    collaborator: true,
+    collaborator_name: "Credit Picker Artist",
+    is_published: true
+  });
+  sharedReleaseId = sharedRelease.id;
+  await saveRelease(sharedRelease);
+
+  await saveArtistProfile({
+    id: sharedArtistId,
+    slug: `credit-picker-artist-${runId.slice(0, 8)}`,
+    displayName: "Credit Picker Artist",
+    longBio: "Shared credit preview test artist.",
+    differentiator: "Tests ReleaseArtistCredit linking.",
+    featuredItems: [],
+    featuredStories: [],
+    links: []
+  });
+
+  const linkable = await listLinkableVvviruzReleasesForArtist();
+  assert(
+    linkable.some((option) => option.id === sharedReleaseId),
+    "VVVIRUZ catalog release must appear in linkable options."
+  );
+
+  const linked = await linkReleaseArtistCredit({
+    artistProfileId: sharedArtistId,
+    releaseId: sharedReleaseId,
+    role: "COLLABORATOR"
+  });
+  assert.equal(linked.alreadyLinked, false);
+  const duplicateLink = await linkReleaseArtistCredit({
+    artistProfileId: sharedArtistId,
+    releaseId: sharedReleaseId,
+    role: "COLLABORATOR"
+  });
+  assert.equal(duplicateLink.alreadyLinked, true);
+  assert.equal(duplicateLink.id, linked.id);
+
+  const editorAfterLink = await readArtistProfileForAdmin(sharedArtistId);
+  assert(editorAfterLink);
+  assert.equal(editorAfterLink.releaseCredits.length, 1);
+  assert.equal(editorAfterLink.releaseCredits[0]?.releaseId, sharedReleaseId);
+  assert(
+    editorAfterLink.releaseOptions.some(
+      (option) => option.id === sharedReleaseId && option.catalogScope === "VVVIRUZ"
+    ),
+    "Linked VVVIRUZ release must appear in releaseOptions for Internal editorial release."
+  );
+
+  await saveArtistProfile({
+    id: sharedArtistId,
+    slug: `credit-picker-artist-${runId.slice(0, 8)}`,
+    displayName: "Credit Picker Artist",
+    longBio: "Shared credit preview test artist.",
+    differentiator: "Tests ReleaseArtistCredit linking.",
+    featuredItems: [
+      {
+        itemType: "collaboration",
+        eyebrow: "Start Here",
+        title: sharedRelease.title,
+        subtitle: "2026 · vvviruz feat. Credit Picker Artist",
+        description: "Shared release preview check.",
+        url: "https://example.com/shared",
+        coverArtUrl: "",
+        coverArtAlt: "",
+        isStartHere: true,
+        releaseId: sharedReleaseId
+      }
+    ],
+    featuredStories: [],
+    links: []
+  });
+
+  const sharedPreview = await createArtistPreviewVersion(sharedArtistId);
+  const previewPayload = await readArtistPreviewByToken(sharedPreview.token);
+  assert(previewPayload);
+  const startHere = previewPayload.profile.featuredItems[0];
+  assert(startHere?.editorialRelease);
+  assert.equal(
+    getArtistFeaturedItemHref(previewPayload.profile, startHere, sharedPreview.token),
+    `/preview/artists/${sharedPreview.token}/music/${sharedRelease.slug}`
+  );
+  const previewEditorial = await readArtistPreviewEditorialRelease(
+    sharedPreview.token,
+    sharedRelease.slug
+  );
+  assert(previewEditorial);
+  assert.equal(previewEditorial.release.id, sharedReleaseId);
+
+  await unlinkReleaseArtistCredit({
+    artistProfileId: sharedArtistId,
+    creditId: linked.id
+  });
+  const editorAfterUnlink = await readArtistProfileForAdmin(sharedArtistId);
+  assert.equal(editorAfterUnlink?.releaseCredits.length, 0);
 
   console.log("Artist workflow polish integration tests passed.");
 } finally {

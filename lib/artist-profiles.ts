@@ -18,6 +18,49 @@ export type ArtistThemeFamily = (typeof ARTIST_THEME_FAMILIES)[number]["value"];
 export const DEFAULT_ARTIST_THEME_FAMILY: ArtistThemeFamily = "signal-noir";
 export const MAX_ARTIST_HOMEPAGE_RELEASE_PLACEMENTS = 3;
 
+export const ARTIST_RELEASE_CREDIT_ROLES = [
+  {value: "COLLABORATOR", label: "Collaborator"},
+  {value: "FEATURED", label: "Featured"},
+  {value: "PRODUCER", label: "Producer"},
+  {value: "CO_WRITER", label: "Co-writer"},
+  {value: "PRIMARY", label: "Primary"}
+] as const;
+
+export type ArtistReleaseCreditRole =
+  (typeof ARTIST_RELEASE_CREDIT_ROLES)[number]["value"];
+
+export function normalizeArtistReleaseCreditRole(
+  value: string
+): ArtistReleaseCreditRole {
+  const normalized = value.trim().toUpperCase();
+  return ARTIST_RELEASE_CREDIT_ROLES.some((role) => role.value === normalized)
+    ? (normalized as ArtistReleaseCreditRole)
+    : "COLLABORATOR";
+}
+
+export type ArtistProfileReleaseCredit = {
+  id: string;
+  releaseId: string;
+  title: string;
+  slug: string;
+  releaseDate: string;
+  isPublished: boolean;
+  role: string;
+  displayOrder: number;
+};
+
+export type ArtistLinkableReleaseOption = {
+  id: string;
+  title: string;
+  slug?: string;
+  release_date?: string;
+  collaborator_name?: string;
+  status?: string;
+  type?: string;
+  upc?: string;
+  isrc?: string;
+};
+
 export function normalizeArtistThemeFamily(value: string): ArtistThemeFamily {
   return ARTIST_THEME_FAMILIES.some((theme) => theme.value === value)
     ? (value as ArtistThemeFamily)
@@ -182,6 +225,7 @@ export type ArtistProfileEditorRecord = ArtistProfileSnapshot & {
       decidedAt: string;
     } | null;
   } | null;
+  releaseCredits: ArtistProfileReleaseCredit[];
   releaseOptions: Array<{
     id: string;
     title: string;

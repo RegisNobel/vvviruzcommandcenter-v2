@@ -9,12 +9,16 @@ import {
   approveArtistProfileAction,
   createArtistReleaseAction,
   createArtistPreviewAction,
+  linkReleaseArtistCreditAction,
   promoteArtistHomepageItemToEditorialAction,
   publishArtistProfileAction,
   revokeArtistPreviewAction,
-  saveArtistProfileAction
+  saveArtistProfileAction,
+  unlinkReleaseArtistCreditAction
 } from "@/app/admin/(protected)/artists/actions";
+import {ReleasePicker} from "@/components/release-picker";
 import type {
+  ArtistLinkableReleaseOption,
   ArtistProfileEditorRecord,
   ArtistProfileExpansionConfig,
   ArtistProfileFeaturedItem,
@@ -22,6 +26,7 @@ import type {
   ArtistProfilePageCopy
 } from "@/lib/artist-profiles";
 import {
+  ARTIST_RELEASE_CREDIT_ROLES,
   ARTIST_THEME_FAMILIES,
   DEFAULT_ARTIST_EXPANSION_CONFIG,
   DEFAULT_ARTIST_PAGE_COPY,
@@ -112,7 +117,13 @@ function initialDraft(record?: ArtistProfileEditorRecord): Draft {
   };
 }
 
-export function ArtistProfileForm({initialRecord}: {initialRecord?: ArtistProfileEditorRecord}) {
+export function ArtistProfileForm({
+  initialRecord,
+  linkableReleases = []
+}: {
+  initialRecord?: ArtistProfileEditorRecord;
+  linkableReleases?: ArtistLinkableReleaseOption[];
+}) {
   const router = useRouter();
   const [draft, setDraft] = useState(() => initialDraft(initialRecord));
   const [busy, setBusy] = useState("");
@@ -120,6 +131,8 @@ export function ArtistProfileForm({initialRecord}: {initialRecord?: ArtistProfil
   const [previewUrl, setPreviewUrl] = useState("");
   const [approvalEmail, setApprovalEmail] = useState(initialRecord?.privateContactEmail || "");
   const [uploadingImage, setUploadingImage] = useState("");
+  const [selectedCreditReleaseId, setSelectedCreditReleaseId] = useState("");
+  const [selectedCreditRole, setSelectedCreditRole] = useState("COLLABORATOR");
   const latestVersion = initialRecord?.latestVersion;
 
   const update = <K extends keyof Draft>(key: K, value: Draft[K]) =>
@@ -232,6 +245,49 @@ export function ArtistProfileForm({initialRecord}: {initialRecord?: ArtistProfil
     router.push(
       `/admin/artists/${initialRecord.artistProfileId}/releases/${result.data}`
     );
+  };
+
+  const linkReleaseCredit = async () => {
+    if (!initialRecord || !selectedCreditReleaseId) return;
+    setBusy("link-credit");
+    setMessage("");
+    const result = await linkReleaseArtistCreditAction({
+      artistProfileId: initialRecord.artistProfileId,
+      releaseId: selectedCreditReleaseId,
+      role: selectedCreditRole
+    });
+    setBusy("");
+    if (!result.ok || !result.data) {
+      setMessage(
+        ("message" in result ? result.message : "") ||
+          "Unable to link that vvviruz release."
+      );
+      return;
+    }
+    setSelectedCreditReleaseId("");
+    setMessage(
+      result.data.alreadyLinked
+        ? `${result.data.releaseTitle} is already linked with that role.`
+        : `Linked "${result.data.releaseTitle}" to this artist. Choose it under Internal editorial release below, save the draft, and create a new preview.`
+    );
+    router.refresh();
+  };
+
+  const unlinkReleaseCredit = async (creditId: string, releaseTitle: string) => {
+    if (!initialRecord) return;
+    setBusy(`unlink-${creditId}`);
+    setMessage("");
+    const result = await unlinkReleaseArtistCreditAction({
+      artistProfileId: initialRecord.artistProfileId,
+      creditId
+    });
+    setBusy("");
+    if (!result.ok) {
+      setMessage(result.message || "Unable to remove the linked credit.");
+      return;
+    }
+    setMessage(`Removed linked credit for "${releaseTitle}".`);
+    router.refresh();
   };
 
   const createPreview = async () => {
@@ -467,6 +523,94 @@ export function ArtistProfileForm({initialRecord}: {initialRecord?: ArtistProfil
               </button>
             </div>
           </div>
+          {initialRecord ? (
+            <div className="space-y-4 rounded-lg border border-edge bg-input p-4">
+              <div>
+                <p className="field-label">Linked vvviruz catalog credits</p>
+                <p className="mt-1 text-xs leading-5 text-muted">
+                  Connect collaborations from the main vvviruz catalog so they appear in the
+                  Internal editorial release dropdown below and open inside this artist&apos;s
+                  editorial layout. Public track pages only show profile links after this artist is
+                  published.
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_170px_auto] sm:items-end">
+                <div>
+                  <span className="field-label mb-2 block">vvviruz release</span>
+                  <ReleasePicker
+                    ariaLabel="Select vvviruz catalog release to link"
+                    disabled={Boolean(busy) || linkableReleases.length === 0}
+                    emptyOption={{label: "Select a vvviruz release", value: ""}}
+                    onValueChange={setSelectedCreditReleaseId}
+                    placeholder="Select a vvviruz release"
+                    releases={linkableReleases}
+                    searchPlaceholder="Search title, collaborator, slug, UPC, or ISRC"
+                    value={selectedCreditReleaseId}
+                  />
+                </div>
+                <SelectField
+                  label="Credit role"
+                  onChange={setSelectedCreditRole}
+                  options={ARTIST_RELEASE_CREDIT_ROLES.map((role) => ({
+                    label: role.label,
+                    value: role.value
+                  }))}
+                  value={selectedCreditRole}
+                />
+                <button
+                  className="action-button-secondary"
+                  disabled={Boolean(busy) || !selectedCreditReleaseId}
+                  onClick={() => void linkReleaseCredit()}
+                  type="button"
+                >
+                  {busy === "link-credit" ? "Linking…" : "Link release"}
+                </button>
+              </div>
+              {initialRecord.releaseCredits.length ? (
+                <div className="space-y-2">
+                  {initialRecord.releaseCredits.map((credit) => (
+                    <div
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-edge bg-surface px-4 py-3 text-sm"
+                      key={credit.id}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-ink">{credit.title}</span>
+                          <span className="status-badge-neutral">{credit.role}</span>
+                          <span className="text-xs text-muted">
+                            {credit.isPublished ? "Published" : "Draft"}
+                            {credit.releaseDate ? ` · ${credit.releaseDate}` : ""}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-muted">/music/{credit.slug}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <Link
+                          className="text-xs font-semibold text-brand-primary hover:text-ink"
+                          href={`/admin/artists/${initialRecord.artistProfileId}/releases/${credit.releaseId}`}
+                        >
+                          Editorial details →
+                        </Link>
+                        <button
+                          className="text-xs font-semibold text-muted hover:text-rose-300"
+                          disabled={Boolean(busy)}
+                          onClick={() => void unlinkReleaseCredit(credit.id, credit.title)}
+                          type="button"
+                        >
+                          {busy === `unlink-${credit.id}` ? "Removing…" : "Remove"}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted">
+                  No vvviruz catalog credits linked yet. Link a collaboration above to enable it as
+                  an internal editorial release.
+                </p>
+              )}
+            </div>
+          ) : null}
           {initialRecord?.releaseOptions.some(
             (release) => release.catalogScope === "ARTIST"
           ) ? (

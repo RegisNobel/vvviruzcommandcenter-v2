@@ -16,12 +16,14 @@ import {
 import {
   createArtistRelease,
   createArtistPreviewVersion,
+  linkReleaseArtistCredit,
   promoteArtistHomepageItemToEditorial,
   publishArtistProfile,
   recordArtistProfileApproval,
   revokeArtistPreviewVersion,
   saveArtistProfile,
   setArtistReleaseHomepagePlacement,
+  unlinkReleaseArtistCredit,
   type ArtistReleaseHomepagePlacement,
   type PromoteArtistHomepageItemInput,
   type SaveArtistProfileInput
@@ -159,6 +161,45 @@ export async function createArtistReleaseAction(artistProfileId: string) {
     return adminActionError(error, {
       context: "artists.release.create",
       fallbackMessage: "The artist release could not be created.",
+      exposeMessage: true
+    });
+  }
+}
+
+export async function linkReleaseArtistCreditAction(data: {
+  artistProfileId: string;
+  releaseId: string;
+  role?: string;
+}) {
+  try {
+    await requireAuthenticatedAdminSession();
+    const result = await linkReleaseArtistCredit(data);
+    refreshArtists();
+    revalidatePath(`/admin/artists/${data.artistProfileId}`);
+    return {ok: true as const, data: result};
+  } catch (error) {
+    return adminActionError(error, {
+      context: "artists.credit.link",
+      fallbackMessage: "The catalog credit could not be linked.",
+      exposeMessage: true
+    });
+  }
+}
+
+export async function unlinkReleaseArtistCreditAction(data: {
+  artistProfileId: string;
+  creditId: string;
+}) {
+  try {
+    await requireAuthenticatedAdminSession();
+    const result = await unlinkReleaseArtistCredit(data);
+    refreshArtists();
+    revalidatePath(`/admin/artists/${data.artistProfileId}`);
+    return {ok: true as const, data: result};
+  } catch (error) {
+    return adminActionError(error, {
+      context: "artists.credit.unlink",
+      fallbackMessage: "The catalog credit could not be removed.",
       exposeMessage: true
     });
   }

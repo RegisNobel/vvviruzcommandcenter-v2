@@ -9,9 +9,11 @@ import {
   DEFAULT_ARTIST_PAGE_COPY,
   normalizeArtistFeaturedItems,
   normalizeArtistFeaturedStories,
+  normalizeArtistReleaseCreditRole,
   normalizeArtistThemeFamily,
   normalizeCountryCode,
   type ArtistEditorialReleaseSnapshot,
+  type ArtistLinkableReleaseOption,
   type ArtistProfileEditorRecord,
   type ArtistProfileExpansionConfig,
   type ArtistProfileFeaturedItem,
@@ -84,9 +86,12 @@ const editorInclude = {
   },
   releaseCredits: {
     select: {
+      id: true,
+      role: true,
+      displayOrder: true,
       release: {include: editorialReleaseInclude}
     },
-    orderBy: [{displayOrder: "asc" as const}]
+    orderBy: [{displayOrder: "asc" as const}, {createdAt: "asc" as const}]
   },
   versions: {
     orderBy: {version: "desc" as const},
@@ -362,6 +367,16 @@ function toEditorRecord(
             : null
         }
       : null,
+    releaseCredits: profile.releaseCredits.map((credit) => ({
+      id: credit.id,
+      releaseId: credit.release.id,
+      title: credit.release.title,
+      slug: credit.release.slug,
+      releaseDate: toDateInputValue(credit.release.releaseDate),
+      isPublished: credit.release.isPublished,
+      role: credit.role,
+      displayOrder: credit.displayOrder
+    })),
     releaseOptions: Array.from(releaseOptionsById.values()).map((release) => ({
       id: release.id,
       title: release.title,
@@ -370,6 +385,154 @@ function toEditorRecord(
       primaryArtistProfileId: release.primaryArtistProfileId || ""
     }))
   };
+}
+
+export async function listLinkableVvviruzReleasesForArtist(): Promise<
+  ArtistLinkableReleaseOption[]
+> {
+  const releases = await prisma.release.findMany({
+    where: {catalogScope: "VVVIRUZ"},
+    orderBy: [
+      {isPublished: "desc"},
+      {releaseDate: "desc"},
+      {updatedOn: "desc"},
+      {title: "asc"}
+    ],
+    select: {
+      id: true,
+      title: true,
+      slug: true,
+      releaseDate: true,
+      collaboratorName: true,
+      isPublished: true,
+      type: true,
+      upc: true,
+      isrc: true
+    }
+  });
+
+  return releases.map((release) => ({
+    id: release.id,
+    title: release.title,
+    slug: release.slug,
+    release_date: toDateInputValue(release.releaseDate),
+    collaborator_name: release.collaboratorName,
+    status: release.isPublished ? "Published" : "Draft",
+    type: release.type,
+    upc: release.upc,
+    isrc: release.isrc
+  }));
+}
+
+export async function linkReleaseArtistCredit(input: {
+  artistProfileId: string;
+  releaseId: string;
+  role?: string;
+}) {
+  const artistProfileId = input.artistProfileId.trim();
+  const releaseId = input.releaseId.trim();
+  const role = normalizeArtistReleaseCreditRole(input.role || "COLLABORATOR");
+
+  if (!artistProfileId || !releaseId) {
+    throw new Error("Choose a release before linking a catalog credit.");
+  }
+
+  const [artist, release] = await Promise.all([
+    prisma.artistProfile.findUnique({
+      where: {id: artistProfileId},
+      select: {id: true}
+    }),
+    prisma.release.findUnique({
+      where: {id: releaseId},
+      select: {id: true, title: true, catalogScope: true}
+    })
+  ]);
+
+  if (!artist) throw new Error("Artist profile not found.");
+  if (!release || release.catalogScope !== "VVVIRUZ") {
+    throw new Error("Only releases in the vvviruz catalog can be linked as shared credits.");
+  }
+
+  const now = new Date();
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.releaseArtistCredit.findUnique({
+      where: {
+        releaseId_artistProfileId_role: {
+          releaseId,
+          artistProfileId,
+          role
+        }
+      },
+      select: {id: true}
+    });
+    if (existing) {
+      return {
+        id: existing.id,
+        releaseId,
+        releaseTitle: release.title,
+        role,
+        alreadyLinked: true
+      };
+    }
+
+    const lastCredit = await tx.releaseArtistCredit.findFirst({
+      where: {artistProfileId},
+      orderBy: {displayOrder: "desc"},
+      select: {displayOrder: true}
+    });
+    const created = await tx.releaseArtistCredit.create({
+      data: {
+        id: createId(),
+        releaseId,
+        artistProfileId,
+        role,
+        displayOrder: (lastCredit?.displayOrder ?? -1) + 1,
+        createdAt: now,
+        updatedAt: now
+      },
+      select: {id: true}
+    });
+    await tx.artistProfile.update({
+      where: {id: artistProfileId},
+      data: {draftUpdatedAt: now, updatedAt: now}
+    });
+    return {
+      id: created.id,
+      releaseId,
+      releaseTitle: release.title,
+      role,
+      alreadyLinked: false
+    };
+  });
+}
+
+export async function unlinkReleaseArtistCredit(input: {
+  artistProfileId: string;
+  creditId: string;
+}) {
+  const artistProfileId = input.artistProfileId.trim();
+  const creditId = input.creditId.trim();
+  if (!artistProfileId || !creditId) {
+    throw new Error("Artist credit identifier is required.");
+  }
+
+  const existing = await prisma.releaseArtistCredit.findFirst({
+    where: {id: creditId, artistProfileId},
+    select: {id: true, releaseId: true}
+  });
+  if (!existing) {
+    throw new Error("Linked artist credit not found.");
+  }
+
+  const now = new Date();
+  await prisma.$transaction([
+    prisma.releaseArtistCredit.delete({where: {id: existing.id}}),
+    prisma.artistProfile.update({
+      where: {id: artistProfileId},
+      data: {draftUpdatedAt: now, updatedAt: now}
+    })
+  ]);
+  return {creditId: existing.id, releaseId: existing.releaseId};
 }
 
 export async function listArtistProfiles() {

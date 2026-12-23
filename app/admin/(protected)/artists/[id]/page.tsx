@@ -2,13 +2,19 @@ import Link from "next/link";
 import {notFound} from "next/navigation";
 
 import {ArtistProfileForm} from "@/components/artist-profile-form";
-import {readArtistProfileForAdmin} from "@/lib/repositories/artist-profiles";
+import {
+  listLinkableVvviruzReleasesForArtist,
+  readArtistProfileForAdmin
+} from "@/lib/repositories/artist-profiles";
 
 export const dynamic = "force-dynamic";
 
 export default async function ArtistEditorPage({params}: {params: Promise<{id: string}>}) {
   const {id} = await params;
-  const artist = await readArtistProfileForAdmin(id);
+  const [artist, linkableReleases] = await Promise.all([
+    readArtistProfileForAdmin(id),
+    listLinkableVvviruzReleasesForArtist()
+  ]);
   if (!artist) notFound();
 
   return (
@@ -20,7 +26,7 @@ export default async function ArtistEditorPage({params}: {params: Promise<{id: s
         <p className="field-label">Managed collaborator</p>
         <h1 className="mt-2 text-3xl font-semibold text-ink">{artist.displayName}</h1>
       </div>
-      <ArtistProfileForm initialRecord={artist} />
+      <ArtistProfileForm initialRecord={artist} linkableReleases={linkableReleases} />
     </div>
   );
 }
