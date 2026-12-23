@@ -165,6 +165,11 @@ export default async function PublicAboutPage() {
     .map((line) => line.trim())
     .filter(Boolean);
 
+  const visibleSocialLinks = siteSettings.social_links.filter(
+    (socialLink) =>
+      !/(discord\.gg|discord\.com|\bdiscord\b)/i.test(`${socialLink.label} ${socialLink.url}`)
+  );
+
   return (
     <div className="public-page-wrap">
       <div className="space-y-7">
@@ -282,11 +287,11 @@ export default async function PublicAboutPage() {
             </h2>
           </div>
 
-          {siteSettings.social_links.length > 0 ? (
+          {visibleSocialLinks.length > 0 ? (
             <div className="relative mt-8">
               <div className="pointer-events-none absolute left-1/2 top-1/2 h-32 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(201,163,71,0.12),transparent_72%)] blur-3xl" />
               <div className="relative flex flex-wrap items-center justify-center gap-4 sm:gap-5">
-              {siteSettings.social_links.map((socialLink) => {
+              {visibleSocialLinks.map((socialLink) => {
                 const socialLogoFile = getSocialLogoFile(socialLink.label, socialLink.url);
                 const accent = getSocialAccentStyles(socialLink.label, socialLink.url);
 

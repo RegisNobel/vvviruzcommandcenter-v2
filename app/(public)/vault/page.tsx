@@ -121,7 +121,7 @@ export default async function PublicVaultPage() {
                 ))}
               </div>
               <p className="mt-4 text-xs text-[#8b94a3]">
-                Looking for free early previews and The Command Center Discord?{" "}
+                Looking for free early previews and unreleased drops?{" "}
                 <Link className="font-semibold text-[#f2c85b] underline-offset-4 hover:underline" href="/exclusives">
                   Head to Exclusives
                 </Link>

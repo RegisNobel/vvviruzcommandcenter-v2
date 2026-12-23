@@ -24,6 +24,7 @@ import {extractYouTubeVideoId, getCanonicalYouTubeWatchUrl} from "@/lib/youtube-
 import {TrackedExternalLink} from "@/components/tracked-external-link";
 import {InsiderAccessAnalytics} from "@/components/insider-access-analytics";
 
+const SHOW_DISCORD_COMMUNITY_SECTION = false;
 const COMMUNITY_MARKERS = [Lightbulb, PenLine, Swords, Trophy, Radio, BadgeCheck];
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -230,6 +231,7 @@ export default async function PublicExclusivesPage({
           </div>
         </section>
 
+        {SHOW_DISCORD_COMMUNITY_SECTION ? (
         <section className="public-panel relative mx-auto mt-12 max-w-[1120px] overflow-hidden px-4 py-10 sm:mt-16 sm:px-7 sm:py-12 lg:px-10">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top_left,rgba(201,163,71,0.17),transparent_32%),radial-gradient(circle_at_bottom_right,rgba(74,100,190,0.11),transparent_34%)]" />
           <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.026)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.018)_1px,transparent_1px)] bg-[length:38px_38px] opacity-35" />
@@ -312,6 +314,7 @@ export default async function PublicExclusivesPage({
             </div>
           </div>
         </section>
+        ) : null}
       </div>
     </div>
   );

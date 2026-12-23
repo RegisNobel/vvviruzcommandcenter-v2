@@ -312,7 +312,7 @@ function createDefaultSiteContent(): SiteContentSettings {
   exclusive: {
     badge_text: "Insider Access",
     headline: "Join Insider Access",
-    subtext: "Join the private list for early access to unreleased previews, work-in-progress drafts, and our Discord community.",
+    subtext: "Join the private list for early access to unreleased previews and work-in-progress drafts.",
     brand_line: "Insider Access",
     cta_label: "Join Insider Access",
     name_label: "Name",

@@ -100,8 +100,7 @@ const DEFAULT_FOOTER_SOCIALS: Array<{
   {platform: "youtube", label: "YouTube", url: "https://www.youtube.com/@vvviruz"},
   {platform: "instagram", label: "Instagram", url: "https://instagram.com/vvviruz_"},
   {platform: "x", label: "X / Twitter", url: "https://x.com/vvviruz_"},
-  {platform: "tiktok", label: "TikTok", url: "https://tiktok.com/@vvviruz"},
-  {platform: "discord", label: "Discord", url: "https://discord.gg/jqxUsYmHRu"}
+  {platform: "tiktok", label: "TikTok", url: "https://tiktok.com/@vvviruz"}
 ];
 
 export async function PublicSiteChrome({
@@ -165,20 +164,20 @@ export async function PublicSiteChrome({
   const desktopPrimaryItems = navItems.filter((item) => !desktopMoreHrefs.has(item.href));
   const desktopMoreItems = navItems.filter((item) => desktopMoreHrefs.has(item.href));
 
-  // Merge configured site social links with verified defaults so X / Twitter is always included
+  // Merge configured site social links with verified defaults so X / Twitter is always included (Discord hidden for now)
   const configuredSocials = (siteSettings.social_links || [])
     .map((item) => {
       const url = normalizeExternalUrl(item.url);
       if (!item.label?.trim() || !url) return null;
+      const platform = detectSocialPlatform(item.label, url);
+      if (platform === "discord") return null;
       return {
-        platform: detectSocialPlatform(item.label, url),
+        platform,
         label: item.label.trim(),
         url
       };
     })
-    .filter((item): item is {platform: FooterSocialKey; label: string; url: string} =>
-      Boolean(item)
-    );
+    .filter((item): item is NonNullable<typeof item> => item !== null);
 
   const seenPlatforms = new Set<FooterSocialKey>(
     configuredSocials.map((item) => item.platform).filter((p) => p !== "other")
@@ -338,7 +337,7 @@ export async function PublicSiteChrome({
                 <ul className="mt-4 space-y-2.5 text-sm text-[#b8c0cc]">
                   <li>
                     <Link className="inline-flex items-center gap-1.5 transition hover:text-[#f5f3ee]" href="/exclusives">
-                      Exclusives &amp; Discord
+                      Exclusives
                     </Link>
                   </li>
                   {siteSettings.site_content.vault?.is_enabled ? (
@@ -372,10 +371,10 @@ export async function PublicSiteChrome({
               {/* Direct Fan Access + Contact Card */}
               <div className="rounded-2xl border border-white/[0.08] bg-[#101319] p-5 sm:p-6">
                 <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.2em] text-[#f2c85b]">
-                  Command Center
+                  Insider Access
                 </p>
                 <p className="mt-2 text-base font-bold text-[#f5f3ee]">
-                  Unreleased previews, exclusive Vault tracks, and Discord.
+                  Unreleased previews and site-exclusive Vault tracks.
                 </p>
                 <p className="mt-1.5 text-xs leading-5 text-[#9aa2ae]">
                   Free early previews live in Exclusives. Site-only tracks live in The Vault (pay what you want, $9.99 minimum).

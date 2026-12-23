@@ -12,7 +12,8 @@ const DEFAULT_SAME_AS_URLS = [
   "https://open.spotify.com/artist/0TTGhzKwNxn0U7ofYutcJG",
   "https://music.apple.com/us/artist/vvviruz",
   "https://www.youtube.com/@vvviruz",
-  "https://instagram.com/vvviruz_"
+  "https://instagram.com/vvviruz_",
+  "https://x.com/vvviruz_"
 ];
 
 function uniquePublicUrls(values: Array<string | null | undefined>) {
@@ -28,7 +29,9 @@ export function buildPublicSiteJsonLd(siteSettings: SiteSettingsRecord) {
     siteSettings.short_bio.trim() ||
     "vvviruz is an independent anime rap and nerdcore artist blending English, French, and Spanish hip-hop with character-driven storytelling.";
   const sameAs = uniquePublicUrls([
-    ...siteSettings.social_links.map((socialLink) => socialLink.url),
+    ...siteSettings.social_links
+      .filter((socialLink) => !/(discord\.gg|discord\.com|\bdiscord\b)/i.test(`${socialLink.label} ${socialLink.url}`))
+      .map((socialLink) => socialLink.url),
     ...DEFAULT_SAME_AS_URLS
   ]);
   const image = getPublicHttpUrl(
