@@ -196,7 +196,7 @@ export function ReleaseAnnotationsEditor({
     <section className="command-surface scroll-mt-36 space-y-5 p-5 sm:p-6" id="release-annotations">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <p className="section-kicker">Release Annotations</p>
+          <p className="field-label">Release Annotations</p>
           <h2 className="mt-2 text-2xl font-semibold text-ink">Breaking Barz</h2>
           <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
             Select consecutive lyric lines, explain the bar, then explicitly publish it. Lyric edits automatically hide any annotation that can no longer be anchored safely.
@@ -259,7 +259,7 @@ export function ReleaseAnnotationsEditor({
           </div>
 
           <aside className="rounded-xl border border-edge bg-surface-elevated p-5">
-            <p className="section-kicker">Anchor preview</p>
+            <p className="field-label">Anchor preview</p>
             <blockquote className="mt-4 whitespace-pre-wrap border-l-2 border-brand-primary/60 pl-4 text-sm leading-7 text-ink">{excerpt || "Choose a lyric range."}</blockquote>
             {form.title || form.summary ? <div className="mt-5 rounded-lg border border-brand-primary/20 bg-brand-primary-soft p-4"><p className="text-xs font-semibold uppercase tracking-widest text-brand-primary">Breaking Barz</p><h3 className="mt-2 font-semibold text-ink">{form.title || "Annotation title"}</h3><p className="mt-2 text-sm leading-6 text-muted">{form.summary || "Concise summary preview"}</p></div> : null}
           </aside>
@@ -269,7 +269,7 @@ export function ReleaseAnnotationsEditor({
       {message ? <p className="text-sm text-amber-200" role="status">{message}</p> : null}
       {sections.length ? <div className="flex flex-wrap gap-3 border-t border-edge pt-4">
         <button className="btn-secondary" disabled={saving} onClick={()=>void submit("draft")} type="button"><Save size={15}/>Save</button>
-        <button className="btn-primary" disabled={saving} onClick={()=>void submit("publish")} type="button"><Send size={15}/>Publish</button>
+        <button className="action-button-primary" disabled={saving} onClick={()=>void submit("publish")} type="button"><Send size={15}/>Publish</button>
         {form.id ? <button className="btn-secondary ml-auto" disabled={saving} onClick={()=>void submit("archive")} type="button"><Archive size={15}/>Archive</button> : null}
         {form.id ? <button className="btn-secondary" onClick={reset} type="button"><BookOpen size={15}/>New Annotation</button> : null}
       </div> : null}

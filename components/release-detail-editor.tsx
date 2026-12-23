@@ -27,16 +27,13 @@ import {
   ArrowLeft,
   ArrowRight,
   BarChart3,
-  Captions,
   Check,
   ChevronDown,
   ChevronUp,
   Eye,
-  FolderOpen,
   ImagePlus,
   Info,
   Lock,
-  Link2Off,
   MousePointerClick,
   Plus,
   RefreshCw,
@@ -77,14 +74,7 @@ import {
   releasePlanningStages,
   type ReleaseChecklistKey
 } from "@/lib/release-planning";
-import {
-  formatContentType,
-  formatHookType,
-  formatSongSection,
-  getCopyHeading
-} from "@/lib/copy";
 import type {
-  CopySummary,
   AdCampaignLearningRecord,
   ReleaseAdMetricsOverview,
   ReleaseCoverUploadResponse,
@@ -96,7 +86,6 @@ import type {
   ShortLinkRecord,
   CreativePerformanceMemory,
   AdPerformanceTimeline,
-  CopyPerformanceMemory,
   ReleaseAnnotationRecord
 } from "@/lib/types";
 import { PerformanceMemorySection } from "./performance-memory";
@@ -189,24 +178,6 @@ function formatConfidenceSource(value: "conversion" | "ctr" | "none") {
 
 function formatReleaseType(value: ReleaseType) {
   return value === "mainstream" ? "Mainstream" : "Nerdcore";
-}
-
-function getContenderLabel(
-  suggestion: NonNullable<CopyPerformanceMemory["suggestions"]>[number]
-) {
-  return suggestion.type === "data-quality-warning" ? "Data Quality" : "Retest Candidate";
-}
-
-function getContenderBadge(
-  suggestion: NonNullable<CopyPerformanceMemory["suggestions"]>[number]
-) {
-  if (suggestion.type === "data-quality-warning") {
-    return "Setup gap";
-  }
-
-  return suggestion.reason.toLowerCase().includes("starved")
-    ? "Starved signal"
-    : "Low-data contender";
 }
 
 function normalizeExternalUrl(value: string) {
@@ -406,13 +377,11 @@ function AppleMusicLogo(props: SVGProps<SVGSVGElement>) {
 export function ReleaseDetailEditor({
   adMetrics,
   campaignHistory,
-  initialLinkedCopies,
   initialShortLinks = [],
   initialRelease,
   latestAdLearning,
   creativePerformanceMemory,
   adPerformanceTimeline,
-  copyPerformanceMemory,
   streamingClicksCount = 0,
   utmCoverageRate = 0,
   reports = [],
@@ -425,13 +394,11 @@ export function ReleaseDetailEditor({
 }: {
   adMetrics: ReleaseAdMetricsOverview;
   campaignHistory: ReleaseCampaignHistory;
-  initialLinkedCopies: CopySummary[];
   initialShortLinks?: ShortLinkRecord[];
   initialRelease: ReleaseRecord;
   latestAdLearning: AdCampaignLearningRecord | null;
   creativePerformanceMemory: CreativePerformanceMemory;
   adPerformanceTimeline: AdPerformanceTimeline;
-  copyPerformanceMemory: CopyPerformanceMemory;
   streamingClicksCount?: number;
   utmCoverageRate?: number;
   reports?: any[];
@@ -444,11 +411,11 @@ export function ReleaseDetailEditor({
 }) {
   const router = useRouter();
   const [release, setRelease] = useState(initialRelease);
+  const [editorTab, setEditorTab] = useState<"core" | "lyrics" | "seo" | "growth" | "all">("core");
   const [annotationLyrics, setAnnotationLyrics] = useState(initialRelease.lyrics);
   const [collaborators, setCollaborators] = useState<string[]>(() =>
     parseCollaborators(initialRelease.collaborator_name)
   );
-  const [linkedCopies, setLinkedCopies] = useState(initialLinkedCopies);
   const [saveState, setSaveState] = useState<SaveState>("saved");
   const [hasPendingChanges, setHasPendingChanges] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -988,30 +955,16 @@ export function ReleaseDetailEditor({
     await persistRelease(release, {successMessage: "Release saved."});
   }
 
-  async function handleUnlinkCopy(copyId: string) {
-    setMessage(null);
-
-    try {
-      const response = await fetch(`/api/copies/${copyId}`, {
-        method: "PATCH",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          release_id: null
-        })
-      });
-      await readAdminApiResponse<{message?: string}>(
-        response,
-        "The Copy Lab entry could not be unlinked."
-      );
-
-      setLinkedCopies((currentCopies) => currentCopies.filter((copy) => copy.id !== copyId));
-      setMessage("Copy unlinked from this release.");
-    } catch (error) {
-      setMessage(getAdminErrorMessage(error, "Unlink failed unexpectedly."));
+  useEffect(() => {
+    if (typeof window !== "undefined" && window.location.hash === "#release-annotations") {
+      setEditorTab("lyrics");
     }
-  }
+  }, []);
+
+  const showCore = editorTab === "all" || editorTab === "core";
+  const showLyrics = editorTab === "all" || editorTab === "lyrics";
+  const showSeo = editorTab === "all" || editorTab === "seo";
+  const showGrowth = editorTab === "all" || editorTab === "growth";
 
   async function handleCoverUpload(file: File) {
     setIsUploadingCover(true);
@@ -1082,7 +1035,7 @@ export function ReleaseDetailEditor({
 
   async function handleDeleteRelease() {
     const shouldDelete = window.confirm(
-      "Delete this release? Linked Copy Lab entries will be unlinked, not deleted."
+      "Delete this release? This cannot be undone."
     );
 
     if (!shouldDelete) {
@@ -1142,14 +1095,9 @@ export function ReleaseDetailEditor({
     const summaryStr = `This report is based on ${source_label} for ${source_context?.reporting_start ? formatTimestamp(source_context.reporting_start) : "unknown date"} to ${source_context?.reporting_end ? formatTimestamp(source_context.reporting_end) : "unknown date"} using ${source_context?.attribution_setting || "default attribution"}. The campaign spent ${formatCurrency(total_spend)}, generated ${formatNumber(total_link_clicks)} clicks, ${formatNumber(total_landing_page_views)} landing views, ${formatNumber(total_results)} results, ${cpr !== null ? formatCurrency(cpr) : "N/A"} CPR, ${ctr !== null ? formatPercentage(ctr) : "N/A"} CTR, ${cpc !== null ? formatCurrency(cpc) : "N/A"} CPC, ${click_to_landing_rate !== null ? formatPercentage(click_to_landing_rate) : "N/A"} click-to-landing rate, and ${cost_per_landing_page_view !== null ? formatCurrency(cost_per_landing_page_view) : "N/A"} cost per landing view.`;
 
     let workedStr = "";
-    if (best_ad || best_hook) {
-      if (best_ad) {
-        workedStr += `The strongest creative was "${best_ad.ad_name}" at ${best_ad.cpr !== null ? formatCurrency(best_ad.cpr) : "N/A"} CPR. `;
-      }
-      if (best_hook) {
-        workedStr += `The top performing hook angle was ${formatHookType(best_hook.label as any)} at ${best_hook.cpr !== null ? formatCurrency(best_hook.cpr) : "N/A"} CPR. `;
-      }
-      if (best_ad?.signals && best_ad.signals.length > 0) {
+    if (best_ad) {
+      workedStr += `The strongest creative was "${best_ad.ad_name}" at ${best_ad.cpr !== null ? formatCurrency(best_ad.cpr) : "N/A"} CPR. `;
+      if (best_ad.signals && best_ad.signals.length > 0) {
         workedStr += `High-level signal: ${best_ad.signals[0]}.`;
       }
     } else {
@@ -1157,29 +1105,18 @@ export function ReleaseDetailEditor({
     }
 
     let failedStr = "";
-    if (worst_ad || worst_hook) {
-      if (worst_ad) {
-        failedStr += `The weakest creative crossing the minimum spend threshold was "${worst_ad.ad_name}" at ${worst_ad.cpr !== null ? formatCurrency(worst_ad.cpr) : "N/A"} CPR. `;
-      }
-      if (worst_hook) {
-        failedStr += `The weakest hook signal was ${formatHookType(worst_hook.label as any)}. `;
-      }
+    if (worst_ad) {
+      failedStr += `The weakest creative crossing the minimum spend threshold was "${worst_ad.ad_name}" at ${worst_ad.cpr !== null ? formatCurrency(worst_ad.cpr) : "N/A"} CPR. `;
     } else {
       failedStr = "No significant failures identified or spend is too low to determine.";
     }
 
     let nextTestStr = "";
-    if (best_hook) {
-      nextTestStr += `Test another creative using the ${formatHookType(best_hook.label as any)} hook type. `;
-    }
     if (best_ad) {
-      nextTestStr += `Use "${best_ad.ad_name}" as the reference creative for the next iteration. `;
-    }
-    if (worst_hook) {
-      nextTestStr += `Retest ${formatHookType(worst_hook.label as any)} only with stronger creative or keep it secondary.`;
+      nextTestStr += `Use "${best_ad.ad_name}" as the reference creative for the next iteration and test one variable at a time.`;
     }
     if (!nextTestStr) {
-      nextTestStr = "Continue testing new hooks and creatives to find a baseline.";
+      nextTestStr = "Continue testing new visuals and song sections to find a baseline.";
     }
 
     // V1.2: Use controlled decision labels
@@ -1323,9 +1260,49 @@ export function ReleaseDetailEditor({
 
 
 
+        <nav
+          aria-label="Release editor sections"
+          className="command-surface sticky top-3 z-30 flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 backdrop-blur-xl"
+        >
+          <div className="mobile-scroll-x flex items-center gap-1.5" role="tablist">
+            {(
+              [
+                {key: "core" as const, label: "Core & Media"},
+                {key: "lyrics" as const, label: "Lyrics & Breaking Barz"},
+                {key: "seo" as const, label: "SEO & Anime Hub"},
+                ...(!managedArtistEditorial
+                  ? [{key: "growth" as const, label: "Growth & Playlists"}]
+                  : []),
+                {key: "all" as const, label: "All Sections"}
+              ] as const
+            ).map((tab) => {
+              const isSelected = editorTab === tab.key;
+              return (
+                <button
+                  aria-selected={isSelected}
+                  className={`shrink-0 rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                    isSelected
+                      ? "bg-brand-primary text-inverse"
+                      : "text-secondary hover:bg-surface-hover hover:text-ink"
+                  }`}
+                  key={tab.key}
+                  onClick={() => setEditorTab(tab.key)}
+                  role="tab"
+                  type="button"
+                >
+                  {tab.label}
+                </button>
+              );
+            })}
+          </div>
+          <span className="hidden font-mono text-[11px] text-muted sm:inline">
+            {saveStatusLabel}
+          </span>
+        </nav>
+
         <section className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_340px]">
           <div className="space-y-6">
-            <section className={`${pagePanelClass} scroll-mt-36 space-y-5 px-4 py-5 sm:px-6 sm:py-6`} id="overview">
+            <section className={`${pagePanelClass} scroll-mt-36 space-y-5 px-4 py-5 sm:px-6 sm:py-6 ${showCore ? "" : "hidden"}`} id="overview">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
                   <p className={pageLabelClass}>Overview</p>
@@ -1545,7 +1522,7 @@ export function ReleaseDetailEditor({
               </div>
             </section>
 
-            <section className={`${pagePanelClass} scroll-mt-36 space-y-4 px-4 py-5 sm:px-6 sm:py-6`} id="discovery">
+            <section className={`${pagePanelClass} scroll-mt-36 space-y-4 px-4 py-5 sm:px-6 sm:py-6 ${showSeo ? "" : "hidden"}`} id="discovery">
               <div>
                 <p className={pageLabelClass}>Discovery</p>
                 <h2 className="mt-2 text-2xl font-semibold text-ink">
@@ -1708,21 +1685,6 @@ export function ReleaseDetailEditor({
 
                 <div className="grid gap-4 md:col-span-2 xl:grid-cols-2">
                   <label className="space-y-2">
-                    <span className={pageLabelClass}>SEO Title</span>
-                    <input
-                      className={pageInputClass}
-                      onChange={(event) =>
-                        updateRelease((current) => ({
-                          ...current,
-                          seo_title: event.target.value
-                        }))
-                      }
-                      placeholder={`Fallback: ${seoTitlePreview}`}
-                      value={release.seo_title}
-                    />
-                  </label>
-
-                  <label className="space-y-2">
                     <span className={pageLabelClass}>Social Share Title</span>
                     <input
                       className={pageInputClass}
@@ -1737,37 +1699,7 @@ export function ReleaseDetailEditor({
                     />
                   </label>
 
-                  <label className="space-y-2 xl:col-span-2">
-                    <span className={pageLabelClass}>Meta Description</span>
-                    <textarea
-                      className={`${pageInputClass} min-h-[105px]`}
-                      onChange={(event) =>
-                        updateRelease((current) => ({
-                          ...current,
-                          meta_description: event.target.value
-                        }))
-                      }
-                      placeholder={`Fallback: ${metaDescriptionPreview}`}
-                      value={release.meta_description}
-                    />
-                  </label>
-
-                  <label className="space-y-2 xl:col-span-2">
-                    <span className={pageLabelClass}>Social Share Description</span>
-                    <textarea
-                      className={`${pageInputClass} min-h-[105px]`}
-                      onChange={(event) =>
-                        updateRelease((current) => ({
-                          ...current,
-                          social_share_description: event.target.value
-                        }))
-                      }
-                      placeholder={`Fallback: ${socialShareDescriptionPreview}`}
-                      value={release.social_share_description}
-                    />
-                  </label>
-
-                  <label className="space-y-2 xl:col-span-2">
+                  <label className="space-y-2">
                     <span className={pageLabelClass}>Cover Art Alt Text</span>
                     <input
                       className={pageInputClass}
@@ -1779,6 +1711,21 @@ export function ReleaseDetailEditor({
                       }
                       placeholder={`Fallback: ${getGeneratedCoverAltText(release)}`}
                       value={release.cover_art_alt_text}
+                    />
+                  </label>
+
+                  <label className="space-y-2 xl:col-span-2">
+                    <span className={pageLabelClass}>Social Share Description</span>
+                    <textarea
+                      className={`${pageInputClass} min-h-[90px]`}
+                      onChange={(event) =>
+                        updateRelease((current) => ({
+                          ...current,
+                          social_share_description: event.target.value
+                        }))
+                      }
+                      placeholder={`Fallback: ${socialShareDescriptionPreview}`}
+                      value={release.social_share_description}
                     />
                   </label>
 
@@ -2077,14 +2024,83 @@ export function ReleaseDetailEditor({
               </div>
             </section>
 
-            <ReleaseAnnotationsEditor
-              initialAnnotations={initialAnnotations}
-              lyrics={annotationLyrics}
-              releaseId={release.id}
-            />
+            <div className={showLyrics ? "space-y-6" : "hidden"}>
+              <section className={`${pagePanelClass} space-y-4 px-4 py-5 sm:px-6 sm:py-6`}>
+                <div className="flex flex-wrap items-start justify-between gap-4">
+                  <div>
+                    <p className={pageLabelClass}>Canonical Lyrics</p>
+                    <h2 className="mt-2 text-2xl font-semibold text-ink">Original Track Lyrics</h2>
+                    <p className="mt-2 text-sm text-muted">
+                      Primary lyrics displayed on `/music/[slug]` and anchored to Breaking Barz below. Optional EN/FR/ES translations live in the SEO &amp; Anime Hub tab and never override these lyrics.
+                    </p>
+                  </div>
+                  <label className="inline-flex cursor-pointer items-center gap-2.5 rounded-lg border border-edge bg-input px-3.5 py-2 text-xs font-semibold text-ink">
+                    <input
+                      checked={release.public_lyrics_enabled}
+                      className={pageCheckboxClass}
+                      onChange={(event) =>
+                        updateRelease((current) => ({
+                          ...current,
+                          public_lyrics_enabled: event.target.checked
+                        }))
+                      }
+                      type="checkbox"
+                    />
+                    <span>Show lyrics publicly</span>
+                  </label>
+                </div>
+
+                <div className="grid gap-5 xl:grid-cols-2">
+                  <div className="min-w-0 space-y-3">
+                    <textarea
+                      className={`${pageInputClass} min-h-[320px] font-mono leading-7`}
+                      onChange={(event) =>
+                        updateRelease((current) => ({
+                          ...current,
+                          lyrics: event.target.value
+                        }))
+                      }
+                      placeholder="Paste or write the full lyrics here..."
+                      value={release.lyrics}
+                    />
+                    <p className="text-xs leading-5 text-[var(--text-secondary)]">
+                      Use one line per lyric line. Add bracketed headings such as [Verse 1], [Chorus], and [Outro]. Leave a blank line between sections.
+                    </p>
+                  </div>
+
+                  <div className="min-w-0 overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-input)]">
+                    <div className="border-b border-[var(--border-default)] px-4 py-3">
+                      <p className={pageLabelClass}>Public Preview</p>
+                      <p className="mt-1 text-xs text-[var(--text-muted)]">
+                        Matches the formatting used on the public release page.
+                      </p>
+                    </div>
+                    <div className="max-h-[520px] min-h-[320px] overflow-y-auto px-4 py-5 sm:px-5">
+                      <LyricsContent
+                        emptyState={
+                          <p className="text-sm text-[var(--text-muted)]">
+                            Lyrics preview will appear here.
+                          </p>
+                        }
+                        headingClassName="mb-3 mt-6 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--brand-primary)] first:mt-0"
+                        lineClassName="text-sm leading-7 text-[var(--text-primary)]"
+                        lyrics={release.lyrics}
+                        spacerClassName="h-4"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <ReleaseAnnotationsEditor
+                initialAnnotations={initialAnnotations}
+                lyrics={annotationLyrics}
+                releaseId={release.id}
+              />
+            </div>
 
             {!managedArtistEditorial ? (
-            <section className={`${pagePanelClass} space-y-4 px-4 py-5 sm:px-6 sm:py-6`}>
+            <section className={`${pagePanelClass} space-y-4 px-4 py-5 sm:px-6 sm:py-6 ${showCore ? "" : "hidden"}`}>
               <div>
                 <p className={pageLabelClass}>Overview</p>
                 <h2 className="mt-2 text-2xl font-semibold text-[#f0eadf]">
@@ -2110,7 +2126,7 @@ export function ReleaseDetailEditor({
             </section>
             ) : null}
 
-            <section className={`${pagePanelClass} scroll-mt-36 space-y-4 px-4 py-5 sm:px-6 sm:py-6`} id="media">
+            <section className={`${pagePanelClass} scroll-mt-36 space-y-4 px-4 py-5 sm:px-6 sm:py-6 ${showCore ? "" : "hidden"}`} id="media">
               <div>
                 <p className={pageLabelClass}>Media</p>
                 <h2 className="mt-2 text-2xl font-semibold text-[#f0eadf]">Cover Art</h2>
@@ -2184,70 +2200,8 @@ export function ReleaseDetailEditor({
               </div>
             </section>
 
-            <section className={`${pagePanelClass} space-y-4 px-4 py-5 sm:px-6 sm:py-6`}>
-              <div>
-                <p className={pageLabelClass}>Media</p>
-                <h2 className="mt-2 text-2xl font-semibold text-[#f0eadf]">Lyrics</h2>
-                <p className="mt-2 text-sm text-[#8a9098]">
-                  Source lyrics stay here. Discovery controls whether they are
-                  included publicly.
-                </p>
-              </div>
-
-              <div className="grid gap-5 xl:grid-cols-2">
-                <div className="min-w-0 space-y-3">
-                  <textarea
-                    className={`${pageInputClass} min-h-[320px] font-mono leading-7`}
-                    onChange={(event) =>
-                      updateRelease((current) => ({
-                        ...current,
-                        lyrics: event.target.value
-                      }))
-                    }
-                    placeholder="Paste or write the full lyrics here..."
-                    value={release.lyrics}
-                  />
-                  <p className="text-xs leading-5 text-[var(--text-secondary)]">
-                    Use one line per lyric line. Add bracketed headings such as
-                    [Verse 1], [Chorus], and [Outro]. Leave a blank line between
-                    sections.
-                  </p>
-                  <details className="rounded-lg border border-[var(--border-default)] bg-[var(--bg-input)] px-4 py-3 text-sm text-[var(--text-secondary)]">
-                    <summary className="cursor-pointer font-semibold text-[var(--text-primary)]">
-                      Formatting example
-                    </summary>
-                    <pre className="mt-3 whitespace-pre-wrap font-mono text-xs leading-6 text-[var(--text-secondary)]">
-                      {`[Verse 1]\nFirst lyric line\nSecond lyric line\n\n[Chorus]\nFirst chorus line\nSecond chorus line`}
-                    </pre>
-                  </details>
-                </div>
-
-                <div className="min-w-0 overflow-hidden rounded-xl border border-[var(--border-default)] bg-[var(--bg-input)]">
-                  <div className="border-b border-[var(--border-default)] px-4 py-3">
-                    <p className={pageLabelClass}>Public Preview</p>
-                    <p className="mt-1 text-xs text-[var(--text-muted)]">
-                      Matches the formatting used on the public release page.
-                    </p>
-                  </div>
-                  <div className="max-h-[520px] min-h-[320px] overflow-y-auto px-4 py-5 sm:px-5">
-                    <LyricsContent
-                      emptyState={
-                        <p className="text-sm text-[var(--text-muted)]">
-                          Lyrics preview will appear here.
-                        </p>
-                      }
-                      headingClassName="mb-3 mt-6 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--brand-primary)] first:mt-0"
-                      lineClassName="text-sm leading-7 text-[var(--text-primary)]"
-                      lyrics={release.lyrics}
-                      spacerClassName="h-4"
-                    />
-                  </div>
-                </div>
-              </div>
-            </section>
-
             {!managedArtistEditorial ? (
-            <section className={`${pagePanelClass} space-y-4 px-4 py-5 sm:px-6 sm:py-6`}>
+            <section className={`${pagePanelClass} space-y-4 px-4 py-5 sm:px-6 sm:py-6 ${showCore ? "" : "hidden"}`}>
               <div>
                 <p className={pageLabelClass}>Overview</p>
                 <h2 className="mt-2 text-2xl font-semibold text-[#f0eadf]">
@@ -2425,90 +2379,7 @@ export function ReleaseDetailEditor({
             </section>
 
             {!managedArtistEditorial ? (
-            <section className={`${pagePanelClass} scroll-mt-36 space-y-4 px-4 py-5 sm:px-6 sm:py-6`} id="promo-summary">
-              <div>
-                <p className={pageLabelClass}>Promo Summary</p>
-                <h2 className="mt-2 text-2xl font-semibold text-[#f0eadf]">
-                  Copy Snapshot
-                </h2>
-                <p className="mt-2 text-sm text-[#8a9098]">
-                  Linked Copy Lab entries appear here for context. Creation and
-                  editing still live in Promo.
-                </p>
-              </div>
-
-              <div className="flex flex-wrap gap-3">
-                <Link
-                  className={pagePrimaryButtonClass}
-                  href={`/admin/copy-lab/new?releaseId=${release.id}`}
-                >
-                  <Captions size={16} />
-                  Create Copy
-                </Link>
-              </div>
-
-              <div className="space-y-3">
-                {linkedCopies.map((linkedCopy) => (
-                  <article
-                    className="rounded-[22px] border border-[#31353b] bg-[#14171b] p-4"
-                    key={linkedCopy.id}
-                  >
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <p className="truncate text-base font-semibold text-[#ede7dc]">
-                          {getCopyHeading(linkedCopy)}
-                        </p>
-                        <p className="mt-2 text-sm leading-6 text-[#8a9098]">
-                          {linkedCopy.caption.trim() || "No caption written yet."}
-                        </p>
-                        <div className="mt-3 flex flex-wrap gap-2">
-                          <span className={pagePillClass}>
-                            {formatHookType(linkedCopy.hook_type)}
-                          </span>
-                          <span className={pagePillClass}>
-                            {formatContentType(linkedCopy.content_type)} (Legacy)
-                          </span>
-                          <span className={pagePillClass}>
-                            {formatSongSection(linkedCopy.song_section)} (Legacy)
-                          </span>
-                          <span className={pagePillClass}>
-                            Created {formatTimestamp(linkedCopy.created_on)}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap gap-2">
-                        <Link
-                          className={pageSecondaryButtonClass}
-                          href={`/admin/copy-lab/${linkedCopy.id}`}
-                        >
-                          <FolderOpen size={16} />
-                          Open
-                        </Link>
-                        <button
-                          className={pageTertiaryButtonClass}
-                          onClick={() => void handleUnlinkCopy(linkedCopy.id)}
-                          type="button"
-                        >
-                          <Link2Off size={16} />
-                          Unlink
-                        </button>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-
-                {linkedCopies.length === 0 ? (
-                  <div className="rounded-[22px] border border-dashed border-[#383c43] bg-[#121418] px-4 py-5 text-sm text-[#7f858d]">
-                    No Copy Lab entries are linked to this release yet.
-                  </div>
-                ) : null}
-              </div>
-            </section>
-            ) : null}
-
-            {!managedArtistEditorial ? (
-            <section className={`${pagePanelClass} space-y-6 px-4 py-5 sm:px-6 sm:py-6`}>
+            <section className={`${pagePanelClass} scroll-mt-36 space-y-6 px-4 py-5 sm:px-6 sm:py-6 ${showGrowth ? "" : "hidden"}`} id="promo-summary">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <p className={pageLabelClass}>Promo Summary</p>
@@ -2740,94 +2611,10 @@ export function ReleaseDetailEditor({
                   </div>
                 </details>
 
-                {/* Contender Watchlist Section */}
-                {copyPerformanceMemory.suggestions && copyPerformanceMemory.suggestions.length > 0 ? (
-                  <div className="rounded-[22px] border border-[#31353b] bg-[#121418] px-4 py-5 sm:px-5">
-                    <div>
-                      <p className={pageLabelClass}>Testing Backlog</p>
-                      <h3 className="mt-2 text-xl font-semibold text-[#efe7db] flex items-center gap-1.5">
-                        <Sparkles size={18} className="text-amber-400" />
-                        Contender Watchlist
-                      </h3>
-                      <p className="mt-1 text-sm leading-6 text-[#8a9098]">
-                        Low-data or starved candidates worth retesting after the primary direction is set.
-                      </p>
-                    </div>
-
-                    <div className="mt-5 grid gap-4 md:grid-cols-2">
-                      {copyPerformanceMemory.suggestions.map((suggest, index) => {
-                        const contenderBadge = getContenderBadge(suggest);
-                        const contenderLabel = getContenderLabel(suggest);
-
-                        return (
-                          <div
-                            key={`${suggest.type}-${index}`}
-                            className={`rounded-[20px] border p-4 flex flex-col justify-between ${
-                              suggest.type === "data-quality-warning"
-                                ? "border-amber-800/40 bg-amber-950/10 text-[#f2e5d1]"
-                                : "border-emerald-800/40 bg-emerald-950/10 text-[#d1f2e5]"
-                            }`}
-                          >
-                            <div>
-                              <div className="flex flex-wrap items-start justify-between gap-2">
-                                <div className="flex flex-wrap gap-2">
-                                  <span className="text-[10px] uppercase font-bold tracking-wider opacity-90">
-                                    {contenderLabel}
-                                  </span>
-                                  <span className="rounded-full border border-[#3f4650] bg-[#161a20] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#c4cad2]">
-                                    {contenderBadge}
-                                  </span>
-                                </div>
-                                <span
-                                  className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider ${
-                                    suggest.confidence === "High"
-                                      ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30"
-                                      : suggest.confidence === "Moderate"
-                                      ? "bg-blue-500/20 text-blue-300 border border-blue-500/30"
-                                      : suggest.confidence === "Directional"
-                                      ? "bg-amber-500/20 text-amber-300 border border-amber-500/30"
-                                      : "bg-[#252a31] text-muted border border-muted/20"
-                                  }`}
-                                >
-                                  {suggest.confidence}
-                                </span>
-                              </div>
-
-                              <h4 className="mt-3 text-base font-semibold leading-5 text-[#efe7db]">
-                                {suggest.action}
-                              </h4>
-                              <p className="mt-2 text-xs leading-5 text-[#8a9098] opacity-85">
-                                {suggest.reason}
-                              </p>
-                              {suggest.alignmentNote ? (
-                                <p className="mt-3 rounded-[14px] border border-[#3b4d3f] bg-[#122018] px-3 py-2 text-xs font-semibold leading-5 text-[#9be3b8]">
-                                  {suggest.alignmentNote}
-                                </p>
-                              ) : null}
-                            </div>
-
-                            <div className="mt-4 pt-3 border-t border-[#31353b]/40 flex justify-between items-center text-[10px] opacity-75">
-                              <span className="font-mono truncate max-w-[200px]" title={suggest.evidence}>
-                                {suggest.evidence}
-                              </span>
-                              <span className="italic">Backlog: {suggest.type.replace(/-/g, " ")}</span>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-
-                    <div className="mt-4 rounded-[18px] border border-[#3a3324] bg-[#191713] p-4 text-xs text-[#d7b45e] leading-5">
-                      <strong>Causal Caveat:</strong> Correlation-only. Run these as controlled retests, not proof.
-                    </div>
-                  </div>
-                ) : null}
-
                 <PerformanceMemorySection
                   adMetrics={adMetrics}
                   timeline={adPerformanceTimeline}
                   creativeMemory={creativePerformanceMemory}
-                  copyMemory={copyPerformanceMemory}
                   campaignControlAd={recommendation.controlAd}
                 />
 
@@ -2967,7 +2754,7 @@ export function ReleaseDetailEditor({
             </section>
             ) : null}
 
-            <section className={`${pagePanelClass} scroll-mt-36 space-y-6 px-4 py-5 sm:px-6 sm:py-6`} id="playlists">
+            <section className={`${pagePanelClass} scroll-mt-36 space-y-6 px-4 py-5 sm:px-6 sm:py-6 ${showGrowth ? "" : "hidden"}`} id="playlists">
               <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#272b31] pb-4">
                 <div>
                   <p className={pageLabelClass}>Playlist Campaigns</p>

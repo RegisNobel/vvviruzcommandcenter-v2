@@ -30,11 +30,11 @@ import {
 import {
   campaignPhaseOptions,
   campaignPlatformOptions,
+  campaignSongSectionOptions,
   campaignVisualOptions,
   generateCampaignNaming
 } from "@/lib/campaign-naming";
 import type {
-  CopySummary,
   ReleaseSummary,
   ShortLinkAdminFilter,
   ShortLinkRecord,
@@ -126,14 +126,12 @@ function createDestinationDrafts(links: ShortLinkRecord[]) {
 
 export function ShortLinksAdminPage({
   baseUrl,
-  copyOptions,
   initialLinks,
   releaseOptions,
   statusFilter,
   prefill
 }: {
   baseUrl: string;
-  copyOptions: CopySummary[];
   initialLinks: ShortLinkRecord[];
   releaseOptions: ReleaseSummary[];
   statusFilter: ShortLinkAdminFilter;
@@ -153,7 +151,8 @@ export function ShortLinksAdminPage({
   const [releaseId, setReleaseId] = useState(prefill?.releaseId || "");
   const [campaignLabel, setCampaignLabel] = useState(prefill?.campaignLabel || "");
   const [contentLabel, setContentLabel] = useState(prefill?.contentLabel || "");
-  const [selectedCopyId, setSelectedCopyId] = useState("");
+  const [songSection, setSongSection] = useState("hook");
+  const [angle, setAngle] = useState("general");
   const [visual, setVisual] = useState("amv");
   const [revision, setRevision] = useState("rev1");
   const [platform, setPlatform] = useState("meta");
@@ -185,11 +184,6 @@ export function ShortLinksAdminPage({
       return "";
     }
   }, [destinationUrl, utmFields]);
-  const filteredCopyOptions = useMemo(
-    () => copyOptions.filter((copy) => !releaseId || copy.release_id === releaseId),
-    [copyOptions, releaseId]
-  );
-
   useEffect(() => {
     setContextDrafts(createContextDrafts(initialLinks));
     setDestinationDrafts(createDestinationDrafts(initialLinks));
@@ -207,15 +201,6 @@ export function ShortLinksAdminPage({
       utm_campaign: selectedRelease.slug
     }));
   }, [releaseId, releaseOptions]);
-
-  useEffect(() => {
-    if (
-      selectedCopyId &&
-      !filteredCopyOptions.some((copy) => copy.id === selectedCopyId)
-    ) {
-      setSelectedCopyId("");
-    }
-  }, [filteredCopyOptions, selectedCopyId]);
 
   function updateUtmField(key: keyof UtmFields, value: string) {
     setUtmFields((current) => ({
@@ -238,14 +223,14 @@ export function ShortLinksAdminPage({
       return;
     }
 
-    const copy = filteredCopyOptions.find((option) => option.id === selectedCopyId) ?? null;
     const generated = generateCampaignNaming({
+      angle,
       audience,
-      copy,
       phase,
       platform,
       releaseSlug: release.slug,
       revision,
+      songSection,
       visual
     });
 
@@ -276,7 +261,8 @@ export function ShortLinksAdminPage({
         setReleaseId("");
         setCampaignLabel("");
         setContentLabel("");
-        setSelectedCopyId("");
+        setSongSection("hook");
+        setAngle("general");
         setAdName("");
         setUtmFields({});
         await navigator.clipboard?.writeText(getShortUrl(baseUrl, result.link.slug));
@@ -481,7 +467,7 @@ export function ShortLinksAdminPage({
                 <p className="field-label">Campaign Naming + UTM Generator</p>
                 <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
                   Build parser-safe Meta names and matching Short Link context from the
-                  release, copy angle, visual, revision, platform, audience, and phase.
+                  release, visual, song section, angle, revision, platform, audience, and phase.
                   Every generated value remains editable.
                 </p>
               </div>
@@ -508,19 +494,28 @@ export function ShortLinksAdminPage({
               </div>
 
               <label className="block">
-                <span className="field-label">Copy Angle</span>
+                <span className="field-label">Song Section</span>
                 <select
                   className="field-input mt-2"
-                  onChange={(event) => setSelectedCopyId(event.target.value)}
-                  value={selectedCopyId}
+                  onChange={(event) => setSongSection(event.target.value)}
+                  value={songSection}
                 >
-                  <option value="">Unlinked copy</option>
-                  {filteredCopyOptions.map((copy) => (
-                    <option key={copy.id} value={copy.id}>
-                      {copy.hook_type.replace(/-/g, " ")} / {copy.hook.slice(0, 70)}
+                  {campaignSongSectionOptions.map((option) => (
+                    <option key={option} value={option}>
+                      {option.replace(/_/g, " ")}
                     </option>
                   ))}
                 </select>
+              </label>
+
+              <label className="block">
+                <span className="field-label">Hook / Angle Tag</span>
+                <input
+                  className="field-input mt-2"
+                  onChange={(event) => setAngle(event.target.value)}
+                  placeholder="general, anime-fan, workout"
+                  value={angle}
+                />
               </label>
 
               <label className="block">

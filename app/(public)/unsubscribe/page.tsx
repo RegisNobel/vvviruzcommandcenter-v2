@@ -28,7 +28,7 @@ export default async function UnsubscribePage({
   const isValid = Boolean(subscriber);
 
   return (
-    <main className="public-page-wrap">
+    <div className="public-page-wrap">
       <div className="mx-auto max-w-[640px]">
         <section className="public-panel px-6 py-10 text-center sm:px-8 sm:py-12">
           <div className="public-eyebrow inline-flex rounded-full border border-[#c9a347]/28 bg-[#c9a347]/10 px-4 py-1 text-[#d7b663]">
@@ -52,6 +52,6 @@ export default async function UnsubscribePage({
           </div>
         </section>
       </div>
-    </main>
+    </div>
   );
 }

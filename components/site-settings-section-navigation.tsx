@@ -10,15 +10,13 @@ const siteSettingsSectionLinks = [
   {href: "#platform-labels", label: "Platforms"},
   {href: "#links-page", label: "Link Hub Defaults"},
   {href: "#link-hubs", label: "Link Hubs"},
-  {href: "#playlists", label: "Playlists"},
   {href: "#exclusives-settings", label: "Exclusives"},
   {href: "#tracking-settings", label: "Tracking"},
   {href: "#release-page", label: "Release"},
   {href: "#social-links", label: "Social"},
   {href: "#vault-settings", label: "Vault"},
   {href: "#commissions-settings", label: "Commissions"},
-  {href: "#public-readiness", label: "Readiness"},
-  {href: "#appears-on", label: "Appears On"}
+  {href: "#public-readiness", label: "Readiness"}
 ] as const;
 
 const linkClassName =

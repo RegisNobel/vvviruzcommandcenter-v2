@@ -8,6 +8,7 @@ import type {Metadata} from "next";
 import {HomepageTrackedLink} from "@/components/homepage-tracked-link";
 import {LockInSpotlight} from "@/components/lock-in-spotlight";
 import {PublicReleaseCard} from "@/components/public-release-card";
+import {PublicBreakingBarzCard} from "@/components/public-breaking-barz-card";
 import {getPublicProjectPath} from "@/lib/public-projects";
 import {getPublicReleaseDiscoveryMetadata} from "@/lib/public-utils";
 import {readPublicExclusiveOffer} from "@/lib/repositories/exclusive-offer";
@@ -72,7 +73,7 @@ export default async function PublicHomePage() {
     youtube: siteSettings.site_content.platforms.youtube_label
   };
   return (
-    <main className="public-page-wrap">
+    <div className="public-page-wrap">
       <div className="space-y-16 sm:space-y-20">
         <LockInSpotlight
           asHero
@@ -82,12 +83,17 @@ export default async function PublicHomePage() {
           release={
             spotlightRelease
               ? {
+                  appleMusicUrl: spotlightRelease.apple_music_url,
                   coverArtAltText:
                     getPublicReleaseDiscoveryMetadata(spotlightRelease).coverArtAltText,
                   coverArtPath: spotlightRelease.cover_art_path,
+                  featuredVideoUrl: spotlightRelease.featured_video_url,
                   id: spotlightRelease.id,
                   slug: spotlightRelease.slug,
-                  title: spotlightRelease.title
+                  spotifyUrl: spotlightRelease.spotify_url,
+                  title: spotlightRelease.title,
+                  youtubeUrl: spotlightRelease.youtube_url,
+                  youtubeVideoId: spotlightRelease.youtube_video_id
                 }
               : null
           }
@@ -235,33 +241,16 @@ export default async function PublicHomePage() {
             </div>
             <div className="grid gap-4 md:grid-cols-3">
               {featuredBars.map((entry) => (
-                <Link
-                  className="public-quiet-card group flex flex-col justify-between p-5 transition hover:-translate-y-1 hover:border-[rgba(242,200,91,0.45)]"
-                  href={`/breaking-barz/${entry.slug}`}
+                <PublicBreakingBarzCard
+                  artistNames={entry.artistNames}
+                  categories={entry.categories}
+                  compact
                   key={entry.id}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-semibold uppercase tracking-[0.16em] text-[#f2c85b]">
-                        {entry.songTitle}
-                      </span>
-                      {entry.categories[0] ? (
-                        <span className="rounded border border-white/10 bg-white/[0.03] px-2 py-0.5 font-mono text-[10px] uppercase tracking-[0.12em] text-[#b2b8c2]">
-                          {entry.categories[0].name}
-                        </span>
-                      ) : null}
-                    </div>
-                    <blockquote className="mt-4 border-l-2 border-[#f2c85b] pl-3.5 text-base font-semibold leading-snug text-[#f5f3ee]">
-                      &ldquo;{entry.version.lyricExcerpt}&rdquo;
-                    </blockquote>
-                    <p className="mt-3 line-clamp-3 text-xs leading-6 text-[#9aa2ae]">
-                      {entry.version.summary}
-                    </p>
-                  </div>
-                  <span className="mt-5 inline-flex items-center gap-1.5 text-xs font-semibold text-[#f2c85b] group-hover:text-[#ffd970]">
-                    Read breakdown <ArrowUpRight size={14} />
-                  </span>
-                </Link>
+                  lyricExcerpt={entry.version.lyricExcerpt}
+                  slug={entry.slug}
+                  songTitle={entry.songTitle}
+                  summary={entry.version.summary}
+                />
               ))}
             </div>
           </section>
@@ -292,6 +281,6 @@ export default async function PublicHomePage() {
           </section>
         ) : null}
       </div>
-    </main>
+    </div>
   );
 }

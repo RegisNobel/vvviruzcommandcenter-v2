@@ -1,3 +1,4 @@
+import "@/app/artist-profile.css";
 import Image from "next/image";
 
 import {ArtistAnalytics} from "@/components/artist-analytics";

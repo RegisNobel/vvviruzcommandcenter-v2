@@ -32,7 +32,7 @@ export default async function CommissionsPage() {
 
   if (!commissions.is_enabled) {
     return (
-      <main className="relative flex min-h-[70vh] flex-col items-center justify-center overflow-hidden bg-[#050609] px-5 py-20">
+      <div className="relative flex min-h-[70vh] flex-col items-center justify-center overflow-hidden bg-[#07080a] px-5 py-20">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(201,163,71,0.08),transparent_40%),linear-gradient(180deg,rgba(5,6,9,0.96),rgba(7,9,13,1))]" />
         <div className="relative max-w-xl text-center">
           <div className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-white/[0.03] border border-white/5 text-[#c9a347]/40 mb-8">
@@ -52,14 +52,14 @@ export default async function CommissionsPage() {
             {commissions.closed_cta_label}
           </Link>
         </div>
-      </main>
+      </div>
     );
   }
 
   const serviceIcons = [Mic, Music, Users];
 
   return (
-    <main className="public-conversion-shell min-h-[100dvh]">
+    <div className="public-conversion-shell min-h-[100dvh]">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(201,163,71,0.08),transparent_40%),linear-gradient(180deg,rgba(5,6,9,0.96),rgba(7,9,13,1))]" />
       
       <div className="relative mx-auto max-w-5xl py-8 sm:py-12">
@@ -121,6 +121,6 @@ export default async function CommissionsPage() {
           </p>
         </div>
       </div>
-    </main>
+    </div>
   );
 }

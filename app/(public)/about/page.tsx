@@ -157,7 +157,7 @@ export default async function PublicAboutPage() {
   const normalizedContactEmail = siteSettings.contact_email.trim();
   const contactEmail =
     !normalizedContactEmail || /^(coming soon|tbd|n\/a)$/i.test(normalizedContactEmail)
-      ? content.contact_empty_text.trim() || "inquiry@vvviruz.com"
+      ? content.contact_empty_text.trim() || "contact@vvviruz.com"
       : normalizedContactEmail;
   const artistStatement = content.statement_text.trim() || siteSettings.tagline.trim();
   const artistStatementLines = artistStatement
@@ -166,7 +166,7 @@ export default async function PublicAboutPage() {
     .filter(Boolean);
 
   return (
-    <main className="public-page-wrap">
+    <div className="public-page-wrap">
       <div className="space-y-7">
         <section className="public-panel public-hero relative overflow-hidden px-4 py-7 sm:px-8 sm:py-10">
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_left,rgba(201,163,71,0.18),transparent_38%),radial-gradient(circle_at_top_right,rgba(255,255,255,0.06),transparent_34%)]" />
@@ -348,6 +348,6 @@ export default async function PublicAboutPage() {
           </div>
         </section>
       </div>
-    </main>
+    </div>
   );
 }

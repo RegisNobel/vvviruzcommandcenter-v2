@@ -16,68 +16,79 @@ function isCurrentRoute(pathname: string, href: string) {
 
 export function PublicMobileNav({items}: {items: PublicNavItem[]}) {
   const pathname = usePathname();
-  const [isMoreOpen, setIsMoreOpen] = useState(false);
-  const musicItem = items.find((item) => item.href === "/music");
-  const currentReleaseItem = items.find((item) => /^\/links\d*$/.test(item.href));
-  const primaryItems = [musicItem, currentReleaseItem]
-    .filter((item): item is PublicNavItem => Boolean(item))
-    .filter((item, index, list) => list.findIndex((candidate) => candidate.href === item.href) === index)
-    .slice(0, 2);
-  const moreItems = items.filter(
-    (item) => !primaryItems.some((primaryItem) => primaryItem.href === item.href)
-  );
-  const hasCurrentMoreItem = moreItems.some((item) => isCurrentRoute(pathname, item.href));
+  const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
-    setIsMoreOpen(false);
+    setIsOpen(false);
   }, [pathname]);
 
-  return (
-    <div className="lg:hidden">
-      <nav aria-label="Public navigation" className="flex items-center gap-1">
-        {primaryItems.map((item) => (
-          <Link
-            className={`public-nav-link ${isCurrentRoute(pathname, item.href) ? "public-nav-link-active" : ""}`}
-            href={item.href}
-            key={item.href}
-          >
-            {item.label}
-          </Link>
-        ))}
-        {moreItems.length > 0 ? (
-          <button
-            aria-controls="public-mobile-more-menu"
-            aria-expanded={isMoreOpen}
-            className={`public-nav-link inline-flex items-center gap-1 ${hasCurrentMoreItem ? "public-nav-link-active" : ""}`}
-            onClick={() => setIsMoreOpen((current) => !current)}
-            type="button"
-          >
-            More
-            {isMoreOpen ? <X size={14} /> : <Menu size={14} />}
-          </button>
-        ) : null}
-      </nav>
+  useEffect(() => {
+    if (!isOpen) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setIsOpen(false);
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isOpen]);
 
-      {isMoreOpen ? (
-        <nav
-          aria-label="More public navigation"
-          className="public-nav-more-panel mt-2 grid grid-cols-2 gap-2 p-2"
-          id="public-mobile-more-menu"
+  return (
+    <div className="flex items-center gap-2 lg:hidden">
+      <Link
+        className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+          isCurrentRoute(pathname, "/music")
+            ? "border-[rgba(242,200,91,0.55)] bg-[rgba(242,200,91,0.14)] text-[#f2c85b]"
+            : "border-white/10 bg-white/[0.03] text-[#d4dae3]"
+        }`}
+        href="/music"
+      >
+        Music
+      </Link>
+      <Link
+        className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${
+          isCurrentRoute(pathname, "/anime-rap")
+            ? "border-[rgba(242,200,91,0.55)] bg-[rgba(242,200,91,0.14)] text-[#f2c85b]"
+            : "border-white/10 bg-white/[0.03] text-[#d4dae3]"
+        }`}
+        href="/anime-rap"
+      >
+        Anime Rap
+      </Link>
+      <button
+        aria-controls="public-mobile-drawer"
+        aria-expanded={isOpen}
+        aria-label={isOpen ? "Close menu" : "Open menu"}
+        className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-[#f5f3ee] transition hover:border-[rgba(242,200,91,0.45)] hover:text-[#f2c85b]"
+        onClick={() => setIsOpen((current) => !current)}
+        type="button"
+      >
+        {isOpen ? <X size={18} /> : <Menu size={18} />}
+      </button>
+
+      {isOpen ? (
+        <div
+          className="fixed inset-x-0 top-[61px] z-50 border-b border-white/10 bg-[#0b0d12]/98 px-4 py-5 shadow-2xl backdrop-blur-xl"
+          id="public-mobile-drawer"
         >
-          {moreItems.map((item) => (
-            <Link
-              className={`public-nav-more-link px-3 py-2.5 text-center text-xs font-semibold transition ${
-                isCurrentRoute(pathname, item.href)
-                  ? "public-nav-more-link-active"
-                  : ""
-              }`}
-              href={item.href}
-              key={item.href}
-            >
-              {item.label}
-            </Link>
-          ))}
-        </nav>
+          <nav aria-label="Mobile public navigation" className="mx-auto grid max-w-[1280px] grid-cols-2 gap-2">
+            {items.map((item) => {
+              const active = isCurrentRoute(pathname, item.href);
+              return (
+                <Link
+                  aria-current={active ? "page" : undefined}
+                  className={`rounded-xl border px-4 py-3 text-sm font-semibold transition ${
+                    active
+                      ? "border-[rgba(242,200,91,0.55)] bg-[rgba(242,200,91,0.14)] text-[#f2c85b]"
+                      : "border-white/[0.08] bg-[#101319] text-[#c5cbd4] hover:border-white/20 hover:text-[#f5f3ee]"
+                  }`}
+                  href={item.href}
+                  key={item.href}
+                >
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
       ) : null}
     </div>
   );

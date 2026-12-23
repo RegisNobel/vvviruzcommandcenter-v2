@@ -56,7 +56,7 @@ export default async function ArtistDirectoryPage() {
         }}
         type="application/ld+json"
       />
-      <main className="px-4 py-10 sm:px-6 lg:px-8">
+      <div className="px-4 py-10 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-[1280px] space-y-8">
           <section className="public-panel overflow-hidden px-5 py-9 sm:px-9 sm:py-11">
             <p className="text-xs font-semibold uppercase tracking-[0.24em] text-[#d8b95f]">
@@ -175,7 +175,7 @@ export default async function ArtistDirectoryPage() {
             </section>
           )}
         </div>
-      </main>
+      </div>
     </>
   );
 }

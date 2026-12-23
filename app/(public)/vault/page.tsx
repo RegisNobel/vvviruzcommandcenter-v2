@@ -1,6 +1,7 @@
 export const dynamic = "force-dynamic";
 
 import Image from "next/image";
+import Link from "next/link";
 import {redirect} from "next/navigation";
 import type {Metadata} from "next";
 import {Check, LockKeyhole, Music2} from "lucide-react";
@@ -55,7 +56,7 @@ export default async function PublicVaultPage() {
   const offerDetails = featuredBundle?.offer_details ?? DEFAULT_VAULT_OFFER_DETAILS;
 
   return (
-    <main className="public-conversion-shell overflow-hidden pb-20">
+    <div className="public-conversion-shell overflow-hidden pb-20">
       <VaultPageAnalytics />
       <VaultItemImpressions ids={items.map((item) => item.id)} />
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_18%_16%,rgba(201,163,71,0.2),transparent_28%),radial-gradient(circle_at_82%_28%,rgba(95,109,130,0.12),transparent_25%),linear-gradient(180deg,rgba(5,6,9,0.97),rgba(7,9,13,1))]" />
@@ -93,8 +94,13 @@ export default async function PublicVaultPage() {
             </div>
 
             <div>
-              <div className="public-eyebrow inline-flex rounded-full border border-[#c9a347]/28 bg-[#c9a347]/10 px-4 py-1 text-[#d7b663]">
-                {vault.badge_text}
+              <div className="flex flex-wrap items-center gap-2.5">
+                <span className="public-eyebrow inline-flex rounded-full border border-[#f2c85b]/35 bg-[#f2c85b]/12 px-4 py-1 text-[#f2c85b]">
+                  {vault.badge_text}
+                </span>
+                <span className="rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-1 font-mono text-[11px] font-semibold uppercase tracking-[0.14em] text-[#f5f3ee]">
+                  Site-Exclusive Songs · PWYW ($9.99 Min)
+                </span>
               </div>
 
               <h1 className="mt-7 max-w-3xl text-4xl font-bold tracking-tight text-[#f7f1e6] sm:text-6xl">
@@ -114,6 +120,13 @@ export default async function PublicVaultPage() {
                   </span>
                 ))}
               </div>
+              <p className="mt-4 text-xs text-[#8b94a3]">
+                Looking for free early previews and The Command Center Discord?{" "}
+                <Link className="font-semibold text-[#f2c85b] underline-offset-4 hover:underline" href="/exclusives">
+                  Head to Exclusives
+                </Link>
+                .
+              </p>
             </div>
           </div>
         </section>
@@ -328,6 +341,6 @@ export default async function PublicVaultPage() {
           </section>
         ) : null}
       </div>
-    </main>
+    </div>
   );
 }

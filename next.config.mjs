@@ -17,7 +17,35 @@ const nextConfig = {
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "**"
+        hostname: "*.public.blob.vercel-storage.com"
+      },
+      {
+        protocol: "https",
+        hostname: "*.blob.vercel-storage.com"
+      },
+      {
+        protocol: "https",
+        hostname: "*.supabase.co"
+      },
+      {
+        protocol: "https",
+        hostname: "i.scdn.co"
+      },
+      {
+        protocol: "https",
+        hostname: "i.ytimg.com"
+      },
+      {
+        protocol: "https",
+        hostname: "img.youtube.com"
+      },
+      {
+        protocol: "https",
+        hostname: "flagcdn.com"
+      },
+      {
+        protocol: "https",
+        hostname: "vvviruz.com"
       }
     ],
     formats: ["image/webp"],

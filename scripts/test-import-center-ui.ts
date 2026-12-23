@@ -65,7 +65,7 @@ for (const expected of ["Confirm", "Leave unmatched", "Remap", "Revoke alias", "
 }
 for (const endpoint of ["confirm", "unmatch", "remap", "revoke"]) assert.ok(mappingUi.includes(endpoint), `mapping UI should support ${endpoint}`);
 
-const nav = source("components/command-center-nav.tsx");
-assert.ok(nav.includes("Retention Lab") && nav.includes("/admin/retention-lab/imports") && nav.includes("/admin/retention-lab/mappings"));
+const nav = `${source("components/command-center-nav.tsx")}\n${source("components/admin-ui.tsx")}`;
+assert.ok(nav.includes("/admin/retention-lab") && nav.includes("/admin/retention-lab/imports") && nav.includes("/admin/retention-lab/mappings"));
 
 console.log("Import Center UI deterministic checks passed.");

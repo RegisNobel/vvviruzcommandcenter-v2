@@ -68,7 +68,7 @@ export function ReleaseSeoLyricsPanel({
             Anime Rap Metadata, Trilingual Lyrics &amp; Lore
           </h3>
           <p className="mt-1 text-xs text-muted">
-            Powers `/music/[slug]` metadata, JSON-LD (`MusicRecording` + `VideoObject`), and the `/anime-rap` pillar hub.
+            Powers `/music/[slug]` metadata, JSON-LD (`MusicRecording` + `VideoObject`), optional translation tabs, and the `/anime-rap` pillar hub.
           </p>
         </div>
 
@@ -239,10 +239,15 @@ export function ReleaseSeoLyricsPanel({
         )}
       </div>
 
-      {/* Trilingual Lyrics Tabs */}
+        {/* Optional Language Translations */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="field-label">Trilingual Lyrics (Indexed in DOM on `/music/[slug]`)</span>
+          <div>
+            <span className="field-label">Optional Language Translations (EN / FR / ES)</span>
+            <p className="mt-1 text-xs text-muted">
+              Shown as optional translation tabs beside your canonical track lyrics. Never overrides your main lyrics or Breaking Barz annotations.
+            </p>
+          </div>
           <div className="flex items-center gap-1.5" role="tablist">
             {(
               [

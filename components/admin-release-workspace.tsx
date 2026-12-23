@@ -8,7 +8,6 @@ import {ArtistReleasePlacementControl} from "@/components/artist-release-placeme
 import {
   readAdPerformanceTimeline,
   readCreativePerformanceMemory,
-  readCopyPerformanceMemory,
   readLatestAdCampaignLearningForRelease,
   readReleaseAdMetrics,
   readReleaseAdReports,
@@ -19,7 +18,6 @@ import {listReleaseAnnotations} from "@/lib/repositories/fan-content";
 import {readPlaylists} from "@/lib/repositories/playlists";
 import {readShortLinksByReleaseId} from "@/lib/repositories/short-links";
 import {prisma} from "@/lib/db/prisma";
-import {readCopiesByReleaseId} from "@/lib/server/copies";
 import {readRelease} from "@/lib/server/releases";
 import {readPromotionCampaign, readReleaseCampaignTimeline} from "@/lib/analytics/campaign-timeline-service";
 import {readCampaignSourceSnapshot} from "@/lib/analytics/campaign-source-snapshot";
@@ -50,15 +48,15 @@ export async function AdminReleaseWorkspace({
   try {
     const [
       release,
-      linkedCopies,
       latestAdLearning,
       adMetrics,
       campaignHistory,
       shortLinks,
       creativePerformanceMemory,
       adPerformanceTimeline,
-      copyPerformanceMemory,
-      analyticsEvents,
+      linksViewsCount,
+      linksViewsWithUtmCount,
+      streamingClicksCount,
       reports,
       historicalReports,
       playlists,
@@ -71,18 +69,38 @@ export async function AdminReleaseWorkspace({
       retentionDashboard
     ] = await Promise.all([
       readRelease(releaseId),
-      readCopiesByReleaseId(releaseId),
       readLatestAdCampaignLearningForRelease(releaseId),
       readReleaseAdMetrics(releaseId),
       readReleaseCampaignHistory(releaseId),
       readShortLinksByReleaseId(releaseId),
       readCreativePerformanceMemory(releaseId),
       readAdPerformanceTimeline(releaseId),
-      readCopyPerformanceMemory(releaseId),
-      prisma.analyticsEvent.findMany({
+      prisma.analyticsEvent.count({
         where: {
           page: "links",
-          releaseId
+          releaseId,
+          eventType: "links_page_view"
+        }
+      }),
+      prisma.analyticsEvent.count({
+        where: {
+          page: "links",
+          releaseId,
+          eventType: "links_page_view",
+          OR: [
+            {utmCampaign: {not: ""}},
+            {utmContent: {not: ""}}
+          ]
+        }
+      }),
+      prisma.analyticsEvent.count({
+        where: {
+          page: "links",
+          releaseId,
+          eventType: "links_link_click",
+          linkType: {
+            in: ["apple-music", "spotify", "youtube-music", "youtube-video"]
+          }
         }
       }),
       readReleaseAdReports(releaseId),
@@ -128,21 +146,8 @@ export async function AdminReleaseWorkspace({
       notFound();
     }
 
-    const views = analyticsEvents.filter(
-      (event) => event.eventType === "links_page_view"
-    );
-    const streamingClicks = analyticsEvents.filter(
-      (event) =>
-        event.eventType === "links_link_click" &&
-        ["apple-music", "spotify", "youtube-music", "youtube-video"].includes(
-          event.linkType
-        )
-    );
-    const viewsWithUtm = views.filter(
-      (event) => event.utmCampaign || event.utmContent
-    ).length;
     const utmCoverageRate =
-      views.length > 0 ? (viewsWithUtm / views.length) * 100 : 0;
+      linksViewsCount > 0 ? (linksViewsWithUtmCount / linksViewsCount) * 100 : 0;
     const selectedCampaign = manageCampaignId && promotionTimeline.campaigns.some((campaign) => campaign.id === manageCampaignId)
       ? await readPromotionCampaign(manageCampaignId)
       : null;
@@ -180,14 +185,12 @@ export async function AdminReleaseWorkspace({
         <ReleaseDetailEditor
           adMetrics={adMetrics}
           campaignHistory={campaignHistory}
-          initialLinkedCopies={linkedCopies}
           initialShortLinks={shortLinks}
           latestAdLearning={latestAdLearning}
           initialRelease={release}
           creativePerformanceMemory={creativePerformanceMemory}
           adPerformanceTimeline={adPerformanceTimeline}
-          copyPerformanceMemory={copyPerformanceMemory}
-          streamingClicksCount={streamingClicks.length}
+          streamingClicksCount={streamingClicksCount}
           utmCoverageRate={utmCoverageRate}
           reports={reports}
           historicalReports={historicalReports}

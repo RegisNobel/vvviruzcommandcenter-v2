@@ -257,7 +257,7 @@ function CampaignSelector({
           releases={releaseOptions}
         />
       </div>
-      <button className="btn-primary justify-center" type="submit">
+      <button className="action-button-primary justify-center" type="submit">
         Load Campaign
         <ArrowRight size={16} />
       </button>

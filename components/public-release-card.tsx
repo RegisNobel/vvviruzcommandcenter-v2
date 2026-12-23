@@ -11,6 +11,7 @@ import type {PublicReleaseRecord} from "@/lib/types";
 import {PublicPlatformLinks} from "@/components/public-platform-links";
 import {ProjectTrackedLink} from "@/components/public-project-analytics";
 import {PublicCollaboratorCredits} from "@/components/public-collaborator-credits";
+import {PublicPreviewButton} from "@/components/public-quick-preview";
 
 type ProjectTrackingContext = {
   categorySlug: string;
@@ -50,8 +51,23 @@ export function PublicReleaseCard({
       }
     : null;
 
+  const previewTrack = {
+    appleMusicUrl: release.apple_music_url,
+    coverArtPath: release.cover_art_path,
+    featuredVideoUrl: release.featured_video_url,
+    slug: release.slug,
+    spotifyUrl: release.spotify_url,
+    subtitle: [release.anime_franchise, release.character_focus]
+      .filter(Boolean)
+      .join(" · "),
+    title: release.title,
+    youtubeUrl: release.youtube_url,
+    youtubeVideoId: release.youtube_video_id
+  };
+
   return (
     <article className="public-release-card group">
+      <div className="relative">
       {detailLinkProps ? (
         <ProjectTrackedLink className="block" {...detailLinkProps}>
           <div className="public-art-frame aspect-square">
@@ -111,6 +127,10 @@ export function PublicReleaseCard({
         </div>
         </Link>
       )}
+        <div className="absolute bottom-3 right-3 z-10">
+          <PublicPreviewButton compact track={previewTrack} />
+        </div>
+      </div>
 
       <div className="flex flex-1 flex-col px-5 py-5 sm:px-6">
         <div className="flex flex-wrap items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.22em] text-[#9da7b1]">

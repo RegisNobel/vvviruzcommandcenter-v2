@@ -132,14 +132,17 @@ export function AdsImportForm({releases}: {releases: ReleaseSummary[]}) {
         <form className="panel space-y-6 px-4 py-6 sm:px-8 sm:py-7" onSubmit={handleSubmit}>
           <div className="grid gap-5 md:grid-cols-2">
             <div className="space-y-2">
-              <span className="field-label">Linked Release</span>
+              <span className="field-label">Campaign Scope / Linked Release (Optional)</span>
               <ReleasePicker
                 ariaLabel="Select release for Meta import"
-                emptyOption={{label: "No Release / Batch Only", value: ""}}
+                emptyOption={{label: "Multi-song campaign (Recommended: match songs by Ad Set)", value: ""}}
                 onValueChange={setReleaseId}
                 releases={releases}
                 value={releaseId}
               />
+              <p className="text-xs leading-5 text-muted">
+                For multi-song campaigns like <code className="text-secondary">vvviruz_evergreen_nerdcore</code> (one song per Ad Set), leave this on Multi-song campaign so Ad Lab and Retention Lab group each song by its Ad Set instead of stamping all spend onto one track.
+              </p>
             </div>
 
             <label className="space-y-2">

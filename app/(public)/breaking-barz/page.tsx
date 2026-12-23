@@ -3,12 +3,13 @@ export const dynamic = "force-dynamic";
 import type {Metadata} from "next";
 import Link from "next/link";
 import {notFound} from "next/navigation";
-import {ArrowUpRight, ChevronLeft, ChevronRight, Music2} from "lucide-react";
+import {ChevronLeft, ChevronRight, Music2} from "lucide-react";
 
 import {
   listBreakingBarzFilterOptions,
   listPublicBreakingBarz
 } from "@/lib/repositories/breaking-barz";
+import {PublicBreakingBarzCard} from "@/components/public-breaking-barz-card";
 import {readSiteSettings} from "@/lib/repositories/site-settings";
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -60,7 +61,7 @@ export default async function BreakingBarzPage({searchParams}: {searchParams: Se
   ]);
 
   return (
-    <main className="public-page-wrap">
+    <div className="public-page-wrap">
       <div className="space-y-8">
         <section className="public-panel overflow-hidden px-5 py-9 sm:px-9 sm:py-11">
           <p className="public-eyebrow">{feature.eyebrow}</p>
@@ -108,24 +109,15 @@ export default async function BreakingBarzPage({searchParams}: {searchParams: Se
         {feed.entries.length ? (
           <section aria-label="Breaking Barz entries" className="grid gap-5 md:grid-cols-2">
             {feed.entries.map((entry) => (
-              <article className="public-panel flex min-h-full flex-col p-5 sm:p-6" key={entry.id}>
-                <div className="flex flex-wrap gap-2">
-                  {entry.categories.map((item) => (
-                    <Link className="pill" href={feedHref({category: item.slug})} key={item.id}>{item.name}</Link>
-                  ))}
-                </div>
-                <blockquote className="mt-5 whitespace-pre-line border-l-2 border-[#c9a347] pl-4 text-lg font-semibold leading-8 text-[#f7f1e6]">
-                  {entry.version.lyricExcerpt}
-                </blockquote>
-                <p className="mt-5 text-sm leading-7 text-[#a7b0ba]">{entry.version.summary}</p>
-                <div className="mt-6 border-t border-white/10 pt-5">
-                  <p className="font-semibold text-[#f7f1e6]">{entry.songTitle}</p>
-                  <p className="mt-1 text-sm text-[#8f98a5]">{entry.artistNames.join(" · ")}</p>
-                </div>
-                <Link className="mt-auto inline-flex items-center gap-2 pt-6 text-sm font-semibold text-[#e3c16e]" href={`/breaking-barz/${encodeURIComponent(entry.slug)}`}>
-                  Read the full breakdown <ArrowUpRight aria-hidden="true" size={15} />
-                </Link>
-              </article>
+              <PublicBreakingBarzCard
+                artistNames={entry.artistNames}
+                categories={entry.categories}
+                key={entry.id}
+                lyricExcerpt={entry.version.lyricExcerpt}
+                slug={entry.slug}
+                songTitle={entry.songTitle}
+                summary={entry.version.summary}
+              />
             ))}
           </section>
         ) : (
@@ -152,6 +144,6 @@ export default async function BreakingBarzPage({searchParams}: {searchParams: Se
           </nav>
         ) : null}
       </div>
-    </main>
+    </div>
   );
 }

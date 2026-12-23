@@ -129,16 +129,20 @@ export function buildPublicReleaseJsonLd({
     lyrics_es: release.lyrics_es
   });
 
-  const trilingualLyricsText = [
+  const canonicalLyrics = release.lyrics?.trim() || "";
+  const seenLyrics = new Set<string>(canonicalLyrics ? [canonicalLyrics] : []);
+  const extraTranslations = [
     release.lyrics_en?.trim(),
     release.lyrics_fr?.trim(),
     release.lyrics_es?.trim()
-  ]
-    .filter(Boolean)
-    .join("\n\n");
-  const effectiveLyricsText =
-    trilingualLyricsText ||
-    (release.public_lyrics_enabled ? release.lyrics?.trim() || "" : "");
+  ].filter((text): text is string => {
+    if (!text || seenLyrics.has(text)) return false;
+    seenLyrics.add(text);
+    return true;
+  });
+  const effectiveLyricsText = release.public_lyrics_enabled
+    ? [canonicalLyrics, ...extraTranslations].filter(Boolean).join("\n\n")
+    : "";
 
   const musicRecording = compactObject({
     "@type": "MusicRecording",

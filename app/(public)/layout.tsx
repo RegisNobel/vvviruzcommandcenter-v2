@@ -8,6 +8,7 @@ import {stringifyJsonLd} from "@/lib/json-ld";
 import {buildPublicSiteJsonLd} from "@/lib/public-site-schema";
 
 import {PublicSiteChrome} from "@/components/public-site-chrome";
+import {PublicMetaPixel} from "@/components/public-meta-pixel";
 
 export async function generateMetadata(): Promise<Metadata> {
   const siteSettings = await getSiteSettings();
@@ -37,6 +38,10 @@ export default async function PublicLayout({
 
   return (
     <>
+      <PublicMetaPixel
+        enabled={siteSettings.site_content.analytics.meta_pixel_enabled}
+        pixelId={siteSettings.site_content.analytics.meta_pixel_id}
+      />
       <script
         dangerouslySetInnerHTML={{
           __html: stringifyJsonLd(buildPublicSiteJsonLd(siteSettings))

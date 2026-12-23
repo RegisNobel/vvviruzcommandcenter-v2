@@ -118,7 +118,7 @@ export default async function PublicExclusivesPage({
   );
 
   return (
-    <main className="public-conversion-shell">
+    <div className="public-conversion-shell">
       <InsiderAccessAnalytics releaseId={offer.release_id} releaseTitle={derivedTitle} />
 
       {hasArt && isPreviewActive ? (
@@ -143,9 +143,9 @@ export default async function PublicExclusivesPage({
       <div className="relative mx-auto max-w-[1160px]">
         <section className="public-panel relative mx-auto max-w-[1120px] overflow-hidden px-5 py-8 text-center sm:px-7 sm:py-12 lg:px-10">
           <div className="pointer-events-none absolute inset-x-10 top-0 h-px bg-[linear-gradient(90deg,transparent,rgba(201,163,71,0.72),transparent)]" />
-          <h1 className="public-eyebrow inline-flex rounded-full border border-[#c9a347]/28 bg-[#c9a347]/10 px-4 py-1 text-[#d7b663]">
+          <p className="public-eyebrow inline-flex rounded-full border border-[#c9a347]/28 bg-[#c9a347]/10 px-4 py-1 text-[#d7b663]">
             {offer.badge_text || "Insider Access"}
-          </h1>
+          </p>
 
           {isPreviewActive ? (
             <>
@@ -313,6 +313,6 @@ export default async function PublicExclusivesPage({
           </div>
         </section>
       </div>
-    </main>
+    </div>
   );
 }

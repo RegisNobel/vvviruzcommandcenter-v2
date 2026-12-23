@@ -2,6 +2,7 @@ function isVisual(token: string): boolean {
   const t = token.toLowerCase();
   return (
     /^amv\d*$/.test(t) ||
+    /^hybrid\d*$/.test(t) ||
     t === "2screens" ||
     t === "perf" ||
     t === "performance" ||

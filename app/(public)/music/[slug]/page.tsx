@@ -25,7 +25,6 @@ import {PublicCollaboratorCredits} from "@/components/public-collaborator-credit
 
 import {PublicPlatformLinks} from "@/components/public-platform-links";
 import {BreakingBarzExperience} from "@/components/breaking-barz-experience";
-import {TrilingualLyricsTabs} from "@/components/trilingual-lyrics-tabs";
 import {PublicRelatedReleaseItem} from "@/components/public-related-release-item";
 import {ProjectTrackedLink} from "@/components/public-project-analytics";
 import {getPublicProjectPath} from "@/lib/public-projects";
@@ -166,7 +165,9 @@ export default async function PublicReleaseDetailPage({
   const hasTrilingualLyrics = Boolean(
     release.lyrics_en?.trim() || release.lyrics_fr?.trim() || release.lyrics_es?.trim()
   );
-  const hasPublicLyrics = release.public_lyrics_enabled && Boolean(release.lyrics.trim());
+  const hasPublicLyrics =
+    release.public_lyrics_enabled &&
+    (Boolean(release.lyrics.trim()) || hasTrilingualLyrics);
   const hasLoreBreakdown = Boolean(release.lore_breakdown?.trim());
   const hasRelatedReleases = relatedReleases.length > 0;
   const hasRightRail = Boolean(youtubeEmbedUrl) || hasRelatedReleases || release.is_anime_rap;
@@ -220,7 +221,7 @@ export default async function PublicReleaseDetailPage({
   </> : null;
 
   return (
-    <main className="public-page-wrap">
+    <div className="public-page-wrap">
       <script
         dangerouslySetInnerHTML={{__html: stringifyJsonLd(releaseJsonLd)}}
         type="application/ld+json"
@@ -414,58 +415,42 @@ export default async function PublicReleaseDetailPage({
           </div>
         </section>
 
-        {hasTrilingualLyrics ? (
-          <div className="grid gap-10 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,0.85fr)] lg:items-start">
-            <div className="space-y-8">
-              <TrilingualLyricsTabs
-                lyricsEn={release.lyrics_en}
-                lyricsEs={release.lyrics_es}
-                lyricsFr={release.lyrics_fr}
-                trackTitle={release.title}
-              />
-              {hasLoreBreakdown ? (
-                <section aria-labelledby="lore-breakdown-heading" className="public-panel px-5 py-7 sm:px-8 sm:py-8">
-                  <p className="public-eyebrow">Lore &amp; Bars Breakdown</p>
-                  <h2 className="public-heading mt-2 text-2xl font-semibold" id="lore-breakdown-heading">
-                    Wordplay, Punchlines &amp; Anime References
-                  </h2>
-                  <div className="mt-5 whitespace-pre-wrap text-sm leading-7 text-[#d4dae3]">
-                    {release.lore_breakdown}
-                  </div>
-                </section>
-              ) : null}
-            </div>
-            {hasRightRail ? <aside className="space-y-8">{rightRail}</aside> : null}
-          </div>
+        {hasPublicLyrics ? (
+          <BreakingBarzExperience
+            annotations={annotations}
+            loreBreakdown={release.lore_breakdown}
+            lyrics={release.lyrics}
+            lyricsHeading={content.lyrics_heading}
+            rail={hasRightRail ? rightRail : null}
+            releaseId={release.id}
+            releaseTitle={release.title}
+            translations={{
+              en: release.lyrics_en,
+              fr: release.lyrics_fr,
+              es: release.lyrics_es
+            }}
+          />
         ) : (
-          <>
-            {hasPublicLyrics ? (
-              <BreakingBarzExperience
-                annotations={annotations}
-                lyrics={release.lyrics}
-                lyricsHeading={content.lyrics_heading}
-                rail={hasRightRail ? rightRail : null}
-                releaseId={release.id}
-                releaseTitle={release.title}
-              />
-            ) : hasRightRail ? (
-              <aside className="mx-auto max-w-2xl space-y-10">{rightRail}</aside>
-            ) : null}
-
+          <div className={hasLoreBreakdown && hasRightRail ? "grid gap-10 lg:grid-cols-[minmax(0,1.4fr)_minmax(310px,0.9fr)] lg:items-start" : "space-y-10"}>
             {hasLoreBreakdown ? (
               <section aria-labelledby="lore-breakdown-heading" className="public-panel px-5 py-7 sm:px-8 sm:py-8">
                 <p className="public-eyebrow">Lore &amp; Bars Breakdown</p>
                 <h2 className="public-heading mt-2 text-2xl font-semibold" id="lore-breakdown-heading">
                   Wordplay, Punchlines &amp; Anime References
                 </h2>
-                <div className="mt-5 whitespace-pre-wrap text-sm leading-7 text-[#d4dae3]">
+                <div className="mt-5 whitespace-pre-wrap text-[15px] leading-7 text-[#c5cbd4]">
                   {release.lore_breakdown}
                 </div>
               </section>
             ) : null}
-          </>
+            {hasRightRail ? (
+              <aside className={hasLoreBreakdown ? "space-y-8" : "mx-auto max-w-2xl space-y-10"}>
+                {rightRail}
+              </aside>
+            ) : null}
+          </div>
         )}
       </div>
-    </main>
+    </div>
   );
 }

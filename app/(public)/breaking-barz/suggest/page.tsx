@@ -20,7 +20,7 @@ export default async function BreakingBarzSuggestPage() {
   if (!feature.is_enabled || !feature.submissions_enabled) notFound();
 
   return (
-    <main className="public-page-wrap">
+    <div className="public-page-wrap">
       <div className="mx-auto max-w-3xl">
         <Link className="inline-flex items-center gap-2 text-sm font-semibold text-[#e3c16e]" href="/breaking-barz">
           <ArrowLeft aria-hidden="true" size={16} /> Back to Breaking Barz
@@ -34,6 +34,6 @@ export default async function BreakingBarzSuggestPage() {
         </section>
         <BreakingBarzSubmissionForm />
       </div>
-    </main>
+    </div>
   );
 }

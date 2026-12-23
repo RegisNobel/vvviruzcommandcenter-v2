@@ -64,7 +64,6 @@ export default async function PublicMusicPage({
     getSiteSettings(),
     getPublishedReleases({
       ...(activeCategory ? {categorySlug: activeCategory} : {}),
-      type: activeType,
       ...(activeType === "all" ? {} : {type: activeType})
     }),
     isAppearsOn ? getPublicAppearsOn() : Promise.resolve([]),
@@ -95,7 +94,7 @@ export default async function PublicMusicPage({
   const activeProject = eligibleProjects.find((item) => item.slug === activeCategory);
 
   return (
-    <main className="px-4 py-10 sm:px-6 lg:px-8">
+    <div className="px-4 py-10 sm:px-6 lg:px-8">
       <div className="mx-auto max-w-[1320px] space-y-10">
         <section className="public-panel overflow-hidden px-5 py-9 sm:px-9 sm:py-11">
           <h1 className="public-heading max-w-4xl text-4xl font-semibold sm:text-6xl">
@@ -188,6 +187,6 @@ export default async function PublicMusicPage({
           />
         )}
       </div>
-    </main>
+    </div>
   );
 }

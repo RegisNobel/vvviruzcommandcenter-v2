@@ -71,7 +71,7 @@ function PublicationButton({id, isPublished}: {id: string; isPublished: boolean}
     <form action={setFanUpdatePublicationAction}>
       <input name="id" type="hidden" value={id}/>
       <input name="publicationAction" type="hidden" value={isPublished ? "unpublish" : "publish"}/>
-      <button className={isPublished ? "action-button-secondary px-3 py-1.5 text-xs" : "btn-primary px-3 py-1.5 text-xs"} type="submit">
+      <button className={isPublished ? "action-button-secondary px-3 py-1.5 text-xs" : "action-button-primary px-3 py-1.5 text-xs"} type="submit">
         {isPublished ? "Unpublish" : "Publish"}
       </button>
     </form>
@@ -239,7 +239,7 @@ function VaultStatusAction({
       <input name="id" type="hidden" value={id}/>
       <input name="status" type="hidden" value={status}/>
       <button
-        className={primary ? "btn-primary px-3 py-1.5 text-xs" : "action-button-secondary px-3 py-1.5 text-xs"}
+        className={primary ? "action-button-primary px-3 py-1.5 text-xs" : "action-button-secondary px-3 py-1.5 text-xs"}
         type="submit"
       >
         {label}
@@ -386,9 +386,9 @@ export default async function FanContentPage({searchParams}: {searchParams: Prom
   const archivedVaultItems = vaultItems.filter((item) => item.status === "archived");
 
   return (
-    <main className="page-shell space-y-6">
+    <main className="mx-auto max-w-[1600px] space-y-6 px-4 py-5 sm:px-6 lg:px-8">
       <header className="command-surface px-5 py-6 sm:px-8">
-        <p className="section-kicker">Public knowledge + catalog</p>
+        <p className="field-label">Public knowledge + catalog</p>
         <h1 className="mt-3 text-3xl font-semibold text-ink">Fan Content</h1>
         <p className="mt-3 max-w-3xl text-sm leading-7 text-muted">Review release explanations, fan-facing updates, and direct-to-fan Vault items. Breaking Barz editing lives with each release so lyrics and anchors share one source of truth.</p>
         {query.message ? <p className="mt-4 text-sm text-emerald-300">{query.message}</p> : null}
@@ -405,7 +405,7 @@ export default async function FanContentPage({searchParams}: {searchParams: Prom
         <section className={panel}>
           <div className="flex items-center gap-3">
             <BookOpen className="text-blue-300"/>
-            <div><p className="section-kicker">Breaking Barz readout</p><h2 className="text-xl font-semibold text-ink">Release annotations</h2></div>
+            <div><p className="field-label">Breaking Barz readout</p><h2 className="text-xl font-semibold text-ink">Release annotations</h2></div>
           </div>
           <p className="text-sm leading-6 text-muted">Create, re-anchor, publish, and archive annotations from the matching Release Detail page.</p>
           <div className="space-y-2 border-t border-edge pt-4">
@@ -417,7 +417,7 @@ export default async function FanContentPage({searchParams}: {searchParams: Prom
         <section className={panel}>
           <div className="flex items-center gap-3">
             <Radio className="text-blue-300"/>
-            <div><p className="section-kicker">Return loop</p><h2 className="text-xl font-semibold text-ink">Latest Intel</h2></div>
+            <div><p className="field-label">Return loop</p><h2 className="text-xl font-semibold text-ink">Latest Intel</h2></div>
           </div>
           <p className="text-sm leading-6 text-muted">The five newest published updates rotate across editorial public pages. Unpublishing hides an update without changing its original position.</p>
           <form action={createFanUpdateAction} className="grid gap-4 border-t border-edge pt-5 sm:grid-cols-2">
@@ -427,7 +427,7 @@ export default async function FanContentPage({searchParams}: {searchParams: Prom
             <label>Public link (optional)<input className={input} name="href" placeholder="/music/song or https://..."/><span className="mt-1 block text-xs leading-5 text-muted">Leave blank for an upcoming-track update that should not open a public page yet.</span></label>
             <label className="sm:col-span-2">Summary<textarea className={input} maxLength={300} name="summary" rows={3}/></label>
             <label className="flex items-center gap-2 sm:col-span-2"><input name="isPublished" type="checkbox"/> Publish now</label>
-            <button className="btn-primary sm:col-span-2" type="submit">Save update</button>
+            <button className="action-button-primary sm:col-span-2" type="submit">Save update</button>
           </form>
 
           <div className="space-y-4 border-t border-edge pt-5">
@@ -444,9 +444,9 @@ export default async function FanContentPage({searchParams}: {searchParams: Prom
         </section>
 
         <section className={panel}>
-          <div className="flex items-center gap-3"><Box className="text-brand-primary"/><div><p className="section-kicker">Direct-to-fan catalog</p><h2 className="text-xl font-semibold text-ink">Vault items</h2></div></div>
+          <div className="flex items-center gap-3"><Box className="text-brand-primary"/><div><p className="field-label">Site-Exclusive Songs · $9.99 Minimum PWYW</p><h2 className="text-xl font-semibold text-ink">Vault items</h2></div></div>
           <p className="text-sm leading-6 text-muted">
-            Keep works in progress as Drafts, publish only checkout-ready bundles, and archive completed drops instead of deleting their history.
+            Manage site-exclusive songs fans can support with pay-what-you-want ($9.99 minimum). Keep tracks in Draft until checkout is ready, and archive past drops instead of deleting history.
           </p>
           <details className="rounded-xl border border-edge bg-surface p-4">
             <summary className="cursor-pointer text-xs font-semibold uppercase tracking-[0.14em] text-brand-primary">
@@ -466,7 +466,7 @@ export default async function FanContentPage({searchParams}: {searchParams: Prom
               <label>Display order<input className={input} defaultValue={0} name="sortOrder" type="number"/></label>
               <VaultOfferFields details={DEFAULT_VAULT_OFFER_DETAILS}/>
               <p className="text-xs leading-5 text-muted sm:col-span-2">Keep the bundle in Draft while songs are in progress. Publishing requires a checkout URL and makes it available on the public Vault.</p>
-              <button className="btn-primary sm:col-span-2" type="submit">Save Vault item</button>
+              <button className="action-button-primary sm:col-span-2" type="submit">Save Vault item</button>
             </form>
           </details>
           <div className="space-y-3 border-t border-edge pt-4">

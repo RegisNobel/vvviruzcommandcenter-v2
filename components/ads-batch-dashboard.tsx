@@ -10,23 +10,11 @@ import {getAdminErrorMessage, readAdminApiResponse} from "@/lib/admin-errors";
 import {defaultAdAttributionSetting} from "@/lib/ads/batch-metadata";
 import {parseAdName} from "@/lib/ads/naming-parser";
 import {calculateConfidenceSignal} from "@/lib/ads/stats";
-import {
-  formatContentType,
-  formatHookType,
-  formatSongSection,
-  hookTypeOptions,
-  contentTypeOptions,
-  songSectionOptions
-} from "@/lib/copy";
 import {getUnifiedCampaignRecommendation} from "@/lib/ads/recommendations";
 import type {
   AdCampaignDecision,
   AdCreativeReportRecord,
   AdImportBatchDetail,
-  AdStrategyBreakdownRow,
-  CopyContentType,
-  CopySongSection,
-  HookType,
   CreativeDiagnostic
 } from "@/lib/types";
 
@@ -159,22 +147,6 @@ function formatDateTime(value: string | null | undefined) {
   }).format(date);
 }
 
-function formatStrategyValue(value: string, kind: "hook" | "content" | "section") {
-  if (value === "Unlinked") {
-    return value;
-  }
-
-  if (kind === "hook") {
-    return formatHookType(value as HookType);
-  }
-
-  if (kind === "content") {
-    return `${formatContentType(value as CopyContentType)} (Legacy)`;
-  }
-
-  return `${formatSongSection(value as CopySongSection)} (Legacy)`;
-}
-
 function getResultTypeSummary(value: string) {
   const rawValue = value.trim();
 
@@ -283,60 +255,6 @@ function MetricCard({
   );
 }
 
-function StrategyTable({
-  rows,
-  title
-}: {
-  rows: AdStrategyBreakdownRow[];
-  title: string;
-}) {
-  return (
-    <section className="rounded-xl border border-edge bg-surface-elevated p-4 sm:p-5">
-      <h3 className="text-lg font-semibold text-ink">{title}</h3>
-      <div className="mt-4 overflow-x-auto">
-        <table className="w-full min-w-[860px] text-left text-sm">
-          <thead className="bg-surface text-secondary">
-            <tr>
-              <th className="px-3 py-3 font-semibold">Segment</th>
-              <th className="px-3 py-3 font-semibold">Spend</th>
-              <th className="px-3 py-3 font-semibold">Results</th>
-              <th className="px-3 py-3 font-semibold">Clicks</th>
-              <th className="px-3 py-3 font-semibold">Landing Views</th>
-              <th className="px-3 py-3 font-semibold">Click to LPV</th>
-              <th className="px-3 py-3 font-semibold">Cost / LPV</th>
-              <th className="px-3 py-3 font-semibold">CTR</th>
-              <th className="px-3 py-3 font-semibold">Rows</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-edge">
-            {rows.length > 0 ? (
-              rows.map((row) => (
-                <tr className="text-ink transition hover:bg-surface-hover" key={row.label}>
-                  <td className="px-3 py-3 font-semibold">{row.label}</td>
-                  <td className="px-3 py-3">{formatMoney(row.spend)}</td>
-                  <td className="px-3 py-3">{formatNumber(row.results)}</td>
-                  <td className="px-3 py-3">{formatNumber(row.link_clicks)}</td>
-                  <td className="px-3 py-3">{formatNumber(row.landing_page_views)}</td>
-                  <td className="px-3 py-3">{formatPercent(row.click_to_landing_rate)}</td>
-                  <td className="px-3 py-3">{formatMoney(row.cost_per_landing_page_view)}</td>
-                  <td className="px-3 py-3">{formatPercent(row.ctr)}</td>
-                  <td className="px-3 py-3">{formatNumber(row.report_count)}</td>
-                </tr>
-              ))
-            ) : (
-              <tr>
-                <td className="px-3 py-5 text-center text-muted" colSpan={9}>
-                  No strategy data yet. Link ad rows to Copy Lab entries to populate this.
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
-
 type ReadoutQuality = {
   detail: string;
   label: string;
@@ -352,8 +270,7 @@ type ConfidenceReadout = {
 
 type CampaignReadout = {
   attributionConfidence: ConfidenceReadout;
-  bestContentType: string;
-  bestHook: string;
+  bestCpr: string;
   campaign: string;
   dateRange: string;
   decision: string;
@@ -361,11 +278,11 @@ type CampaignReadout = {
   mainLesson: string;
   nextTest: string;
   release: string;
+  results: string;
   spend: string;
   streamingOutboundClickQuality: ReadoutQuality;
   topCreative: string;
   worstCreative: string;
-  worstHook: string;
   coverageWarning: string | null;
 };
 
@@ -440,29 +357,6 @@ function getWorstCreative(
       getCreativeScore(left, followThroughByReportId) -
       getCreativeScore(right, followThroughByReportId)
   )[0] ?? null;
-}
-
-function getStrategyScore(row: AdStrategyBreakdownRow) {
-  return (
-    row.results * 20 +
-    row.landing_page_views * 5 +
-    row.link_clicks * 2 +
-    row.thru_plays * 0.5 +
-    row.video_100 * 0.25 -
-    (row.cost_per_landing_page_view ?? 0)
-  );
-}
-
-function getBestStrategy(rows: AdStrategyBreakdownRow[]) {
-  return rows
-    .filter((row) => row.label !== "Unlinked")
-    .sort((left, right) => getStrategyScore(right) - getStrategyScore(left))[0] ?? null;
-}
-
-function getWorstStrategy(rows: AdStrategyBreakdownRow[]) {
-  return rows
-    .filter((row) => row.label !== "Unlinked" && row.spend >= 1)
-    .sort((left, right) => getStrategyScore(left) - getStrategyScore(right))[0] ?? null;
 }
 
 function getLandingPageViewQuality(detail: AdImportBatchDetail): ReadoutQuality {
@@ -657,8 +551,6 @@ function getAttributionConfidence(detail: AdImportBatchDetail): ConfidenceReadou
 function createCampaignReadout(detail: AdImportBatchDetail): CampaignReadout {
   const followThroughByReportId = getFollowThroughMap(detail);
   const topCreative = getTopCreative(detail.reports, followThroughByReportId);
-  const bestHook = getBestStrategy(detail.strategy_breakdowns.hook_type);
-  const bestContentType = getBestStrategy(detail.strategy_breakdowns.content_type);
   const landingPageViewQuality = getLandingPageViewQuality(detail);
   const streamingOutboundClickQuality = getStreamingOutboundClickQuality(detail);
   const attributionConfidence = getAttributionConfidence(detail);
@@ -688,32 +580,13 @@ function createCampaignReadout(detail: AdImportBatchDetail): CampaignReadout {
     worstCreativeName = worstCreative.ad_name;
   }
 
-  let worstHook: AdStrategyBreakdownRow | null = getWorstStrategy(detail.strategy_breakdowns.hook_type);
-  if (worstHook && bestHook && normalizeName(worstHook.label) === normalizeName(bestHook.label)) {
-    worstHook = null;
-  }
-
-  const isHookLowData = (row: AdStrategyBreakdownRow) => {
-    return row.spend < 5.0 || row.link_clicks < 5;
-  };
-
-  const bestHookLabel = bestHook
-    ? isHookLowData(bestHook)
-      ? `${formatStrategyValue(bestHook.label, "hook")} (Needs More Data)`
-      : formatStrategyValue(bestHook.label, "hook")
-    : "No linked Copy Angle signal yet";
-
-  const worstHookLabel = worstHook
-    ? isHookLowData(worstHook)
-      ? `${formatStrategyValue(worstHook.label, "hook")} (Needs More Data)`
-      : formatStrategyValue(worstHook.label, "hook")
-    : "No weak hook isolated yet";
+  const bestCprReport = [...detail.reports]
+    .filter((report) => typeof report.cost_per_result === "number" && (report.results ?? 0) > 0)
+    .sort((a, b) => (a.cost_per_result ?? Infinity) - (b.cost_per_result ?? Infinity))[0] ?? null;
 
   const totalLpv = detail.landing_page_views ?? 0;
   const outboundClicks = detail.link_follow_through.reduce((sum, ft) => sum + (ft.outbound_streaming_clicks ?? 0), 0);
   const linksPageViews = detail.link_follow_through.reduce((sum, ft) => sum + (ft.links_page_views ?? 0), 0);
-  const unlinkedSpend = detail.reports.filter((r) => !r.linked_copy).reduce((sum, r) => sum + (r.spend ?? 0), 0);
-  const unlinkedSpendPercentage = detail.spend > 0 ? (unlinkedSpend / detail.spend) * 100 : 0;
   const reportsWithUtmsCount = detail.reports.filter((r) => r.utm_campaign && r.utm_content).length;
   const isWeakUtmCoverage = detail.reports.length > 0 ? (reportsWithUtmsCount / detail.reports.length) * 100 < 50 : false;
   const activeAdCount = detail.reports.filter(r => (r.spend ?? 0) >= 1.0).length || 1;
@@ -733,24 +606,14 @@ function createCampaignReadout(detail: AdImportBatchDetail): CampaignReadout {
         results: topCreative.results ?? 0,
         cpr: topCreative.cost_per_result
       } : null,
-      bestHook: bestHook ? {
-        label: bestHook.label,
-        spend: bestHook.spend,
-        results: bestHook.results,
-        cpr: bestHook.results > 0 ? bestHook.spend / bestHook.results : null
-      } : null,
+      bestHook: null,
       worstAd: worstCreative ? {
         ad_name: worstCreative.ad_name,
         spend: worstCreative.spend ?? 0,
         results: worstCreative.results ?? 0,
         cpr: worstCreative.cost_per_result
       } : null,
-      worstHook: worstHook ? {
-        label: worstHook.label,
-        spend: worstHook.spend,
-        results: worstHook.results,
-        cpr: worstHook.results > 0 ? worstHook.spend / worstHook.results : null
-      } : null,
+      worstHook: null,
       batchCount: 1
     },
     funnel: {
@@ -761,7 +624,7 @@ function createCampaignReadout(detail: AdImportBatchDetail): CampaignReadout {
     },
     batchContext: {
       hasOverlappingSnapshots: false,
-      unlinkedSpendPercentage,
+      unlinkedSpendPercentage: 0,
       isWeakUtmCoverage,
       activeAdCount,
       confidenceLevel: attributionConfidence.level
@@ -776,25 +639,23 @@ function createCampaignReadout(detail: AdImportBatchDetail): CampaignReadout {
 
   return {
     attributionConfidence,
-    bestContentType: bestContentType
-      ? formatStrategyValue(bestContentType.label, "content")
-      : "No linked content signal yet",
-    bestHook: bestHookLabel,
+    bestCpr: bestCprReport
+      ? `${formatMoney(bestCprReport.cost_per_result)} (${bestCprReport.ad_name})`
+      : "No results yet",
     campaign,
     dateRange: `${formatDate(detail.reporting_start)} to ${formatDate(detail.reporting_end)}`,
     decision: recommendation.campaignDecision,
     landingPageViewQuality,
-    mainLesson:
-      topCreative && bestHook
-        ? `${topCreativeName} is leading the current read. ${bestHookLabel} is the strongest linked Copy Angle so far.`
-        : "The campaign needs more linked Copy Lab and/or Meta signal before a durable lesson is available.",
+    mainLesson: topCreative
+      ? `${topCreativeName} is leading the current Meta creative read.`
+      : "The campaign needs more Meta spend and conversion signal before a clear winner emerges.",
     nextTest: recommendation.batchAction,
     release: detail.release_title || "Standalone / no release linked",
     spend: formatMoney(detail.spend),
+    results: formatNumber(detail.results),
     streamingOutboundClickQuality,
     topCreative: topCreativeName,
     worstCreative: worstCreativeName,
-    worstHook: worstHookLabel,
     coverageWarning: recommendation.componentDiagnosis?.coverageWarnings?.[0] || null
   };
 }
@@ -838,12 +699,11 @@ function ReadoutItem({label, value}: {label: string; value: string}) {
 
 export function AdsBatchDashboard({detail}: {detail: AdImportBatchDetail}) {
   const router = useRouter();
-  const [hookFilter, setHookFilter] = useState<FilterValue>("all");
-  const [contentFilter, setContentFilter] = useState<FilterValue>("all");
-  const [sectionFilter, setSectionFilter] = useState<FilterValue>("all");
-  const [linkFilter, setLinkFilter] = useState<FilterValue>("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [adSetFilter, setAdSetFilter] = useState<string>("all");
+  const [visualFilter, setVisualFilter] = useState<string>("all");
+  const [sectionFilter, setSectionFilter] = useState<string>("all");
   const [sortKey, setSortKey] = useState<SortKey>("spend");
-  const [pendingReportId, setPendingReportId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [learning, setLearning] = useState({
     summary: detail.learning?.summary ?? "",
@@ -893,33 +753,103 @@ export function AdsBatchDashboard({detail}: {detail: AdImportBatchDetail}) {
     }
   }
 
+  const adSetBreakdown = useMemo(() => {
+    const grouped = new Map<
+      string,
+      {
+        adSetName: string;
+        adCount: number;
+        activeCount: number;
+        spend: number;
+        impressions: number;
+        results: number;
+        linkClicks: number;
+        landingPageViews: number;
+      }
+    >();
+
+    for (const report of detail.reports) {
+      const key = report.ad_set_name?.trim() || "Unassigned Ad Set";
+      const cur = grouped.get(key) ?? {
+        adSetName: key,
+        adCount: 0,
+        activeCount: 0,
+        spend: 0,
+        impressions: 0,
+        results: 0,
+        linkClicks: 0,
+        landingPageViews: 0
+      };
+      cur.adCount += 1;
+      if ((report.ad_delivery || "").toLowerCase() === "active") cur.activeCount += 1;
+      cur.spend += report.spend ?? 0;
+      cur.impressions += report.impressions ?? 0;
+      cur.results += report.results ?? 0;
+      cur.linkClicks += report.link_clicks ?? 0;
+      cur.landingPageViews += report.landing_page_views ?? 0;
+      grouped.set(key, cur);
+    }
+
+    return Array.from(grouped.values())
+      .map((item) => ({
+        ...item,
+        cpr: item.results > 0 && item.spend > 0 ? Math.round((item.spend / item.results) * 100) / 100 : null,
+        cpc: item.linkClicks > 0 && item.spend > 0 ? Math.round((item.spend / item.linkClicks) * 100) / 100 : null,
+        ctr: item.impressions > 0 ? Math.round((item.linkClicks / item.impressions) * 10000) / 100 : null,
+        clickToLpv: item.linkClicks > 0 ? Math.round((item.landingPageViews / item.linkClicks) * 10000) / 100 : null
+      }))
+      .sort((a, b) => b.spend - a.spend || b.results - a.results || a.adSetName.localeCompare(b.adSetName));
+  }, [detail.reports]);
+
+  const parsedVisualOptions = useMemo(() => {
+    const values = new Set<string>();
+    for (const report of detail.reports) {
+      const parsed = parseAdName(report.ad_name);
+      if (parsed.visual && parsed.visual !== "Unparsed") values.add(parsed.visual);
+    }
+    return Array.from(values).sort();
+  }, [detail.reports]);
+
+  const parsedSectionOptions = useMemo(() => {
+    const values = new Set<string>();
+    for (const report of detail.reports) {
+      const parsed = parseAdName(report.ad_name);
+      if (parsed.songSection && parsed.songSection !== "Unparsed") values.add(parsed.songSection);
+    }
+    return Array.from(values).sort();
+  }, [detail.reports]);
+
   const filteredReports = useMemo(() => {
+    const normalizedSearch = searchQuery.trim().toLowerCase();
     return detail.reports
       .filter((report) => {
-        if (linkFilter === "linked" && !report.linked_copy) {
+        const parsed = parseAdName(report.ad_name);
+        const rowAdSet = report.ad_set_name?.trim() || "Unassigned Ad Set";
+
+        if (adSetFilter !== "all" && rowAdSet !== adSetFilter) {
           return false;
         }
 
-        if (linkFilter === "unlinked" && report.linked_copy) {
+        if (
+          normalizedSearch &&
+          !report.ad_name.toLowerCase().includes(normalizedSearch) &&
+          !(report.ad_set_name || "").toLowerCase().includes(normalizedSearch)
+        ) {
           return false;
         }
 
-        if (hookFilter !== "all" && report.linked_copy?.hook_type !== hookFilter) {
+        if (visualFilter !== "all" && parsed.visual !== visualFilter) {
           return false;
         }
 
-        if (contentFilter !== "all" && report.linked_copy?.content_type !== contentFilter) {
-          return false;
-        }
-
-        if (sectionFilter !== "all" && report.linked_copy?.song_section !== sectionFilter) {
+        if (sectionFilter !== "all" && parsed.songSection !== sectionFilter) {
           return false;
         }
 
         return true;
       })
       .sort((left, right) => getSortValue(right, sortKey) - getSortValue(left, sortKey));
-  }, [contentFilter, detail.reports, hookFilter, linkFilter, sectionFilter, sortKey]);
+  }, [adSetFilter, detail.reports, searchQuery, sectionFilter, sortKey, visualFilter]);
   const totalThreeSecondPlays = detail.reports.reduce(
     (total, report) => total + (report.three_second_plays ?? 0),
     0
@@ -943,32 +873,6 @@ export function AdsBatchDashboard({detail}: {detail: AdImportBatchDetail}) {
   const batchTotalResults = detail.results;
   const batchTotalImpressions = detail.impressions;
   const batchTotalLinkClicks = detail.link_clicks;
-
-  async function handleCopyLink(reportId: string, copyEntryId: string | null) {
-    setPendingReportId(reportId);
-    setMessage(null);
-
-    try {
-      const response = await fetch(`/api/ads/reports/${reportId}/copy-link`, {
-        method: "PUT",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({copy_entry_id: copyEntryId})
-      });
-      await readAdminApiResponse<{message?: string}>(
-        response,
-        "Copy link update failed."
-      );
-
-      setMessage("Copy link updated.");
-      router.refresh();
-    } catch (error) {
-      setMessage(getAdminErrorMessage(error, "Copy link update failed."));
-    } finally {
-      setPendingReportId(null);
-    }
-  }
 
   async function handleLearningSave(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -1162,14 +1066,6 @@ export function AdsBatchDashboard({detail}: {detail: AdImportBatchDetail}) {
           ) : null}
         </section>
 
-        {detail.linked_copy_count > 0 ? (
-          <div className="rounded-xl border border-edge bg-surface-elevated px-4 py-3 text-sm leading-6 text-muted">
-            <span className="font-semibold text-ink">{formatNumber(detail.linked_copy_count)}</span>{" "}
-            Copy Lab link{detail.linked_copy_count === 1 ? "" : "s"} are active in this batch.
-            New imports for the same release auto-carry links forward when normalized ad names match.
-          </div>
-        ) : null}
-
         <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
           <MetricCard label="Spend" note="Total imported Meta spend." value={formatMoney(detail.spend)} />
           <MetricCard label="Impressions" note="Imported ad impressions." value={formatNumber(detail.impressions)} />
@@ -1207,7 +1103,7 @@ export function AdsBatchDashboard({detail}: {detail: AdImportBatchDetail}) {
                 </p>
               ) : null}
               <p className="mt-2 max-w-3xl text-sm leading-6 text-secondary">
-                Auto-generated from Meta CSV metrics, Copy Lab links, and first-party
+                Auto-generated from Meta CSV metrics and first-party
                 `/links` follow-through. Manual notes are optional context only.
               </p>
             </div>
@@ -1223,9 +1119,9 @@ export function AdsBatchDashboard({detail}: {detail: AdImportBatchDetail}) {
 
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
             <ReadoutItem label="Top Creative" value={campaignReadout.topCreative} />
-            <ReadoutItem label="Best Copy Angle" value={campaignReadout.bestHook} />
+            <ReadoutItem label="Best Cost / Result" value={campaignReadout.bestCpr} />
             <ReadoutItem label="Weak Creative" value={campaignReadout.worstCreative} />
-            <ReadoutItem label="Worst Copy Angle" value={campaignReadout.worstHook} />
+            <ReadoutItem label="Total Results" value={campaignReadout.results} />
             <ReadoutItem label="Spend" value={campaignReadout.spend} />
           </div>
 
@@ -1385,6 +1281,88 @@ export function AdsBatchDashboard({detail}: {detail: AdImportBatchDetail}) {
           </div>
         ) : null}
 
+        {adSetBreakdown.length > 0 ? (
+          <section className="command-surface space-y-4 px-4 py-5 sm:px-6 sm:py-6">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <p className="field-label">Ad Set Rollup (Songs)</p>
+                <h2 className="mt-1.5 text-2xl font-semibold text-ink">
+                  Performance by Song / Ad Set
+                </h2>
+                <p className="mt-1 text-sm text-muted">
+                  Click any song row to filter the Creative Leaderboard below to that ad set.
+                </p>
+              </div>
+              {adSetFilter !== "all" ? (
+                <button
+                  className="action-button-secondary !py-1.5 text-xs"
+                  onClick={() => setAdSetFilter("all")}
+                  type="button"
+                >
+                  Clear Ad Set Filter ({adSetFilter})
+                </button>
+              ) : null}
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[820px] text-left text-sm">
+                <thead className="bg-surface-elevated text-secondary">
+                  <tr>
+                    <th className="px-3 py-3 font-semibold">Song / Ad Set</th>
+                    <th className="px-3 py-3 font-semibold">Ads</th>
+                    <th className="px-3 py-3 font-semibold">Spend</th>
+                    <th className="px-3 py-3 font-semibold">Results</th>
+                    <th className="px-3 py-3 font-semibold">Cost / Result</th>
+                    <th className="px-3 py-3 font-semibold">Link Clicks</th>
+                    <th className="px-3 py-3 font-semibold">LPV</th>
+                    <th className="px-3 py-3 font-semibold">Click to LPV</th>
+                    <th className="px-3 py-3 font-semibold">CPC</th>
+                    <th className="px-3 py-3 font-semibold">CTR</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-edge">
+                  {adSetBreakdown.map((row) => {
+                    const isSelected = adSetFilter === row.adSetName;
+                    return (
+                      <tr
+                        className={`cursor-pointer transition ${
+                          isSelected
+                            ? "bg-brand-primary-soft text-brand-primary"
+                            : "text-ink hover:bg-surface-hover"
+                        }`}
+                        key={row.adSetName}
+                        onClick={() =>
+                          setAdSetFilter((current) =>
+                            current === row.adSetName ? "all" : row.adSetName
+                          )
+                        }
+                      >
+                        <td className="px-3 py-3.5 font-semibold">
+                          <span>{row.adSetName}</span>
+                          {row.activeCount > 0 ? (
+                            <span className="ml-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] uppercase text-emerald-300">
+                              {row.activeCount} active
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="px-3 py-3.5 font-mono text-xs text-muted">{row.adCount}</td>
+                        <td className="px-3 py-3.5 font-mono font-semibold">{formatMoney(row.spend)}</td>
+                        <td className="px-3 py-3.5 font-mono">{formatNumber(row.results)}</td>
+                        <td className="px-3 py-3.5 font-mono">{formatMoney(row.cpr)}</td>
+                        <td className="px-3 py-3.5 font-mono">{formatNumber(row.linkClicks)}</td>
+                        <td className="px-3 py-3.5 font-mono">{formatNumber(row.landingPageViews)}</td>
+                        <td className="px-3 py-3.5 font-mono">{formatPercent(row.clickToLpv)}</td>
+                        <td className="px-3 py-3.5 font-mono">{formatMoney(row.cpc)}</td>
+                        <td className="px-3 py-3.5 font-mono">{formatPercent(row.ctr)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        ) : null}
+
         <section className="command-surface space-y-5 px-4 py-5 sm:px-6 sm:py-6">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -1393,34 +1371,36 @@ export function AdsBatchDashboard({detail}: {detail: AdImportBatchDetail}) {
             </div>
 
             <div className="grid w-full gap-3 md:w-auto md:grid-cols-5">
-              <select className="field-input" onChange={(event) => setHookFilter(event.target.value)} value={hookFilter}>
-                <option value="all">All Copy Angles</option>
-                {hookTypeOptions.map((value) => (
-                  <option key={value} value={value}>
-                    {formatHookType(value)}
+              <input
+                className="field-input"
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search ad or ad set..."
+                type="search"
+                value={searchQuery}
+              />
+              <select className="field-input" onChange={(event) => setAdSetFilter(event.target.value)} value={adSetFilter}>
+                <option value="all">All Songs / Ad Sets</option>
+                {adSetBreakdown.map((row) => (
+                  <option key={row.adSetName} value={row.adSetName}>
+                    {row.adSetName}
                   </option>
                 ))}
               </select>
-              <select className="field-input" onChange={(event) => setContentFilter(event.target.value)} value={contentFilter}>
-                <option value="all">All Content Types (Legacy)</option>
-                {contentTypeOptions.map((value) => (
+              <select className="field-input" onChange={(event) => setVisualFilter(event.target.value)} value={visualFilter}>
+                <option value="all">All Visuals</option>
+                {parsedVisualOptions.map((value) => (
                   <option key={value} value={value}>
-                    {formatContentType(value)}
+                    {value}
                   </option>
                 ))}
               </select>
               <select className="field-input" onChange={(event) => setSectionFilter(event.target.value)} value={sectionFilter}>
-                <option value="all">All Song Sections (Legacy)</option>
-                {songSectionOptions.map((value) => (
+                <option value="all">All Song Sections</option>
+                {parsedSectionOptions.map((value) => (
                   <option key={value} value={value}>
-                    {formatSongSection(value)}
+                    {value}
                   </option>
                 ))}
-              </select>
-              <select className="field-input" onChange={(event) => setLinkFilter(event.target.value)} value={linkFilter}>
-                <option value="all">Linked + Unlinked</option>
-                <option value="linked">Linked Copy</option>
-                <option value="unlinked">Unlinked Copy</option>
               </select>
               <select className="field-input" onChange={(event) => setSortKey(event.target.value as SortKey)} value={sortKey}>
                 {sortOptions.map((option) => (
@@ -1433,7 +1413,7 @@ export function AdsBatchDashboard({detail}: {detail: AdImportBatchDetail}) {
           </div>
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[2200px] text-left text-sm">
+            <table className="w-full min-w-[1880px] text-left text-sm">
               <thead className="bg-surface-elevated text-secondary">
                 <tr>
                   <th className="px-3 py-3 font-semibold">Ad Name</th>
@@ -1441,7 +1421,6 @@ export function AdsBatchDashboard({detail}: {detail: AdImportBatchDetail}) {
                   <th className="px-3 py-3 font-semibold">Song Section</th>
                   <th className="px-3 py-3 font-semibold">Revision</th>
                   <th className="px-3 py-3 font-semibold">Confidence Signal</th>
-                  <th className="px-3 py-3 font-semibold">Linked Copy</th>
                   <th className="px-3 py-3 font-semibold">Delivery</th>
                   <th className="px-3 py-3 font-semibold">Spend</th>
                   <th className="px-3 py-3 font-semibold">Results</th>
@@ -1517,68 +1496,6 @@ export function AdsBatchDashboard({detail}: {detail: AdImportBatchDetail}) {
                         </div>
                       )}
                     </td>
-                    <td className="min-w-[250px] px-3 py-4">
-                      <select
-                        className="field-input"
-                        disabled={pendingReportId === report.id}
-                        onChange={(event) =>
-                          void handleCopyLink(report.id, event.target.value || null)
-                        }
-                        value={report.linked_copy?.id ?? ""}
-                      >
-                        <option value="">No linked copy</option>
-                        {detail.available_copies.map((copy) => (
-                          <option key={copy.id} value={copy.id}>
-                            {copy.archived_at ? "[Archived] " : ""}{copy.hook.trim() || `Copy ${copy.id.slice(0, 8)}`}
-                          </option>
-                        ))}
-                      </select>
-                      {report.linked_copy ? (
-                        <div className="mt-3 flex flex-wrap gap-2 items-center">
-                          {report.copy_link_source === "carryover" ? (
-                            <span className="rounded border border-[rgba(230,173,67,0.24)] bg-[var(--status-warning-soft)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#f1cf87]">
-                              Carried Link
-                            </span>
-                          ) : null}
-                          {report.linked_copy.archived_at ? (
-                            <span className="rounded border border-[rgba(230,173,67,0.24)] bg-[var(--status-warning-soft)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#f1cf87]">
-                              Archived
-                            </span>
-                          ) : null}
-                          {report.linked_copy.archived_at && report.linked_copy.archive_reason?.toLowerCase().includes("legacy duplicate") ? (
-                            <span className="rounded border border-[rgba(223,107,107,0.24)] bg-[var(--status-danger-soft)] px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-[#f0b4b4]">
-                              Legacy Duplicate
-                            </span>
-                          ) : null}
-                          {report.linked_copy.hook ? (
-                            <p className="w-full rounded border border-edge bg-surface p-2 text-xs font-medium italic leading-relaxed text-ink">
-                              &quot;{report.linked_copy.hook}&quot;
-                            </p>
-                          ) : null}
-                          {report.linked_copy.caption ? (
-                            <p className="w-full whitespace-pre-wrap rounded border border-edge bg-surface p-2 text-xs leading-relaxed text-muted">
-                              {report.linked_copy.caption}
-                            </p>
-                          ) : null}
-                          <span className="pill">
-                            {formatHookType(report.linked_copy.hook_type)}
-                          </span>
-                          <span className="pill text-[10px] opacity-60">
-                            {formatContentType(report.linked_copy.content_type)} (Legacy)
-                          </span>
-                          <span className="pill text-[10px] opacity-60">
-                            {formatSongSection(report.linked_copy.song_section)} (Legacy)
-                          </span>
-                          {report.linked_copy.creative_notes ? (
-                            <p className="mt-2 w-full text-xs leading-5 text-muted">
-                              {report.linked_copy.creative_notes}
-                            </p>
-                          ) : null}
-                        </div>
-                      ) : (
-                        <p className="mt-2 text-xs text-muted">Unlinked copy row.</p>
-                      )}
-                    </td>
                     <td className="px-3 py-4">{report.ad_delivery || "N/A"}</td>
                     <td className="px-3 py-4">{formatMoney(report.spend)}</td>
                     <td className="px-3 py-4">{formatNumber(report.results)}</td>
@@ -1646,51 +1563,6 @@ export function AdsBatchDashboard({detail}: {detail: AdImportBatchDetail}) {
             </div>
           ) : null}
         </section>
-
-        <details className="panel overflow-hidden p-0">
-          <summary className="cursor-pointer list-none border-b border-[#30343b] px-4 py-5 sm:px-6">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <p className="field-label">Strategy Breakdowns</p>
-                <h2 className="mt-2 text-2xl font-semibold text-ink">
-                  Copy and creative grouping tables
-                </h2>
-                <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
-                  Open when you need grouped hook, content type, song section, or
-                  combo diagnostics. Ad-level decisions stay in the leaderboard.
-                </p>
-              </div>
-              <span className="rounded-full border border-[#30343b] bg-[#101216] px-4 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
-                Open breakdowns
-              </span>
-            </div>
-          </summary>
-
-          <section className="grid gap-4 p-4 sm:p-6 xl:grid-cols-2">
-            <StrategyTable
-              rows={detail.strategy_breakdowns.hook_type.map((row) => ({
-                ...row,
-                label: formatStrategyValue(row.label, "hook")
-              }))}
-              title="Performance by Copy Angle"
-            />
-            <StrategyTable
-              rows={detail.strategy_breakdowns.content_type.map((row) => ({
-                ...row,
-                label: formatStrategyValue(row.label, "content")
-              }))}
-              title="Performance by Content Type (Legacy)"
-            />
-            <StrategyTable
-              rows={detail.strategy_breakdowns.song_section.map((row) => ({
-                ...row,
-                label: formatStrategyValue(row.label, "section")
-              }))}
-              title="Performance by Song Section (Legacy)"
-            />
-            <StrategyTable rows={detail.strategy_breakdowns.combo} title="Performance by Combo" />
-          </section>
-        </details>
 
         <section className="panel space-y-5 px-4 py-5 sm:px-6 sm:py-6">
           <div>

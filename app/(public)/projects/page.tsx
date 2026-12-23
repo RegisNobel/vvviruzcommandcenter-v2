@@ -39,7 +39,7 @@ export default async function PublicProjectsPage() {
   const content = siteSettings.site_content.projects;
 
   return (
-    <main className="public-page-wrap">
+    <div className="public-page-wrap">
       <ProjectsIndexAnalytics />
       <div className="space-y-10">
         <section className="public-panel overflow-hidden px-5 py-9 sm:px-9 sm:py-11">
@@ -125,6 +125,6 @@ export default async function PublicProjectsPage() {
           </section>
         )}
       </div>
-    </main>
+    </div>
   );
 }

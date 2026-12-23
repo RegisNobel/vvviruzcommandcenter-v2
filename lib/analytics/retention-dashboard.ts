@@ -1107,6 +1107,31 @@ function computeSongVerdict(input: {
   return {verdict: "ORGANIC", reason: "No active ad spend in latest batch"};
 }
 
+function normalizeAdSetSongKey(value: string) {
+  return normalizeSongSlugKey(
+    value.replace(/\b(?:ad\s*set|adset)\b/gi, " ").trim()
+  );
+}
+
+function matchReleaseByNormalizedKey(
+  candidateKey: string,
+  releaseKeys: Array<{id: string; key: string}>
+): string | null {
+  if (!candidateKey) return null;
+  const exact = releaseKeys.filter((entry) => entry.key === candidateKey);
+  if (exact.length === 1) return exact[0].id;
+
+  const prefixMatches = releaseKeys.filter(
+    (entry) => candidateKey.startsWith(entry.key) || entry.key.startsWith(candidateKey)
+  );
+  if (prefixMatches.length === 1) return prefixMatches[0].id;
+  if (prefixMatches.length > 1) {
+    const longest = [...prefixMatches].sort((a, b) => b.key.length - a.key.length);
+    if (longest[0].key.length > longest[1].key.length) return longest[0].id;
+  }
+  return null;
+}
+
 function buildSongScorecard(
   releases: DashboardReleaseChoice[],
   songSnapshots: Array<{
@@ -1124,6 +1149,7 @@ function buildSongScorecard(
     reportingEnd: Date | null;
     reports: Array<{
       releaseId: string | null;
+      adSetName?: string | null;
       adName: string;
       spend: number | null;
       results: number | null;
@@ -1157,6 +1183,12 @@ function buildSongScorecard(
       if (spend <= 0 && results <= 0 && linkClicks <= 0) continue;
 
       let targetReleaseId = report.releaseId && releaseMap.has(report.releaseId) ? report.releaseId : null;
+      if (!targetReleaseId && report.adSetName) {
+        targetReleaseId = matchReleaseByNormalizedKey(
+          normalizeAdSetSongKey(report.adSetName),
+          releaseKeys
+        );
+      }
       if (!targetReleaseId) {
         const adKey = normalizeSongSlugKey(report.adName);
         const matches = releaseKeys.filter((candidate) => adKey.startsWith(candidate.key));
@@ -1291,6 +1323,7 @@ export async function readRetentionDashboard(
         reports: {
           select: {
             releaseId: true,
+            adSetName: true,
             adName: true,
             spend: true,
             results: true,

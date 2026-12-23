@@ -2,11 +2,14 @@ import type {CopySummary} from "@/lib/types";
 
 export const campaignPlatformOptions = ["meta", "instagram", "tiktok", "youtube", "email"] as const;
 export const campaignPhaseOptions = ["prelaunch", "launch", "sustain", "retest"] as const;
-export const campaignVisualOptions = ["amv", "perf", "2screens", "cover", "static"] as const;
+export const campaignVisualOptions = ["amv", "hybrid", "perf", "2screens", "cover", "static"] as const;
+export const campaignSongSectionOptions = ["hook", "chorus", "verse_1", "verse_2", "bridge", "outro", "fullsong"] as const;
 
 export type CampaignNamingInput = {
   releaseSlug: string;
-  copy: Pick<CopySummary, "hook_type" | "song_section"> | null;
+  copy?: Pick<CopySummary, "hook_type" | "song_section"> | null;
+  songSection?: string;
+  angle?: string;
   visual: string;
   revision: string;
   platform: string;
@@ -61,12 +64,15 @@ function getCampaignMedium(platform: string) {
 export function generateCampaignNaming(input: CampaignNamingInput): CampaignNamingOutput {
   const release = normalizeCampaignSegment(input.releaseSlug, "release");
   const visual = normalizeCampaignSegment(input.visual, "amv");
-  const songSection = normalizeSongSection(input.copy?.song_section);
+  const songSection = normalizeSongSection(input.songSection || input.copy?.song_section);
   const revision = normalizeRevision(input.revision);
   const platform = normalizeCampaignSegment(input.platform, "meta");
   const audience = normalizeCampaignSegment(input.audience, "broad");
   const phase = normalizeCampaignSegment(input.phase, "launch");
-  const copyAngle = normalizeCampaignSegment(input.copy?.hook_type || "unlinked", "unlinked");
+  const copyAngle = normalizeCampaignSegment(
+    input.angle || input.copy?.hook_type || "general",
+    "general"
+  );
   const adName = [
     release,
     visual,

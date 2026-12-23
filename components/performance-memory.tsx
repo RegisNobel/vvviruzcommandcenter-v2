@@ -4,11 +4,9 @@ import React, { useState } from "react";
 import type {
   AdPerformanceTimeline,
   CreativePerformanceMemory,
-  CopyPerformanceMemory,
   ReleaseAdMetricsOverview
 } from "@/lib/types";
 import { CreativePerformanceMemorySection } from "./creative-performance-memory";
-import { CopyPerformanceMemorySection } from "./copy-performance-memory";
 import { AdPerformanceTimelineSection } from "./ad-performance-timeline";
 import { Award, Star, AlertTriangle } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -34,7 +32,6 @@ interface PerformanceMemorySectionProps {
   adMetrics: ReleaseAdMetricsOverview;
   timeline: AdPerformanceTimeline;
   creativeMemory: CreativePerformanceMemory;
-  copyMemory: CopyPerformanceMemory;
   campaignControlAd?: string | null;
 }
 
@@ -42,10 +39,9 @@ export function PerformanceMemorySection({
   adMetrics,
   timeline,
   creativeMemory,
-  copyMemory,
   campaignControlAd
 }: PerformanceMemorySectionProps) {
-  const [activeTab, setActiveTab] = useState<"creative" | "copy" | "timeline">("timeline");
+  const [activeTab, setActiveTab] = useState<"creative" | "timeline">("timeline");
 
   const pageLabelClass = "table-label";
 
@@ -87,8 +83,6 @@ export function PerformanceMemorySection({
     creativeMemory.visuals.length > 0 ||
     creativeMemory.songSections.length > 0 ||
     creativeMemory.revisions.length > 0 ||
-    copyMemory.copyPairs.length > 0 ||
-    copyMemory.copyAngles.length > 0 ||
     timeline.rows.length > 0;
 
   if (!hasAnyData) {
@@ -104,12 +98,12 @@ export function PerformanceMemorySection({
           Consolidated Historical Insights
         </h3>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-muted">
-          Review what worked across ads, creative components, and copy strategy.
+          Review what worked across ads, visuals, and song sections over time.
         </p>
       </div>
 
-      {/* Top 5 Consolidated Summary Cards */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      {/* Top 3 Consolidated Summary Cards */}
+      <div className="grid gap-3 sm:grid-cols-3">
         {renderSummaryCard(
           "Best Control Ad",
           adMetrics.best_ad?.ad_name,
@@ -136,7 +130,7 @@ export function PerformanceMemorySection({
         {renderSummaryCard(
           "Best Song Section",
           creativeMemory.bestSongSection?.value,
-          <Award size={12} className="text-purple-400" />,
+          <Award size={12} className="text-brand-primary" />,
           creativeMemory.bestSongSection ? (
             <p className="text-xs text-[#8a9098]">
               {formatNullableCurrency(creativeMemory.bestSongSection.cpr)} CPR &middot; {creativeMemory.bestSongSection.results} results
@@ -144,36 +138,13 @@ export function PerformanceMemorySection({
           ) : null,
           creativeMemory.bestSongSection?.warning
         )}
-
-        {renderSummaryCard(
-          "Best Copy Angle",
-          copyMemory.winners.bestAngle?.label,
-          <Award size={12} className="text-[#a78bfa]" />,
-          copyMemory.winners.bestAngle ? (
-            <p className="text-xs text-[#8a9098]">
-              {formatNullableCurrency(copyMemory.winners.bestAngle.cpr)} CPR &middot; {copyMemory.winners.bestAngle.results} results
-            </p>
-          ) : null
-        )}
-
-        {renderSummaryCard(
-          "Best Copy Pair",
-          copyMemory.winners.bestCopyPair?.label,
-          <Star size={12} className="text-emerald-400" />,
-          copyMemory.winners.bestCopyPair ? (
-            <p className="text-xs text-[#8a9098]">
-              {formatNullableCurrency(copyMemory.winners.bestCopyPair.cpr)} CPR &middot; {copyMemory.winners.bestCopyPair.results} results
-            </p>
-          ) : null
-        )}
       </div>
 
       {/* Tabs Menu */}
       <div className="mobile-scroll-x flex gap-6 border-b border-edge pb-px">
         {[
-          { key: "creative" as const, label: "Creative Component Memory" },
-          { key: "copy" as const, label: "Copy Strategy Memory" },
-          { key: "timeline" as const, label: "Ad Timeline" }
+          { key: "timeline" as const, label: "Ad Timeline" },
+          { key: "creative" as const, label: "Creative Component Memory" }
         ].map((tab) => (
           <button
             key={tab.key}
@@ -196,12 +167,6 @@ export function PerformanceMemorySection({
         {activeTab === "creative" && (
           <CreativePerformanceMemorySection
             memory={creativeMemory}
-            hideSummaryCards
-          />
-        )}
-        {activeTab === "copy" && (
-          <CopyPerformanceMemorySection
-            memory={copyMemory}
             hideSummaryCards
           />
         )}

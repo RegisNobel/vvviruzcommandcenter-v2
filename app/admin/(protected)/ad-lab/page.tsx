@@ -127,8 +127,8 @@ export default async function AdminAdLabPage({
         </section>
 
         {deleted === "1" ? (
-          <div className="rounded-[22px] border border-[#5b4920] bg-[#1a1710] px-4 py-3 text-sm text-[#d7b45e]">
-            Ad import batch deleted. Releases, Copy Lab entries, public data, and other batches were left untouched.
+          <div className="state-panel-warning">
+            Ad import batch deleted. Releases, public data, and other batches were left untouched.
           </div>
         ) : null}
 
@@ -174,10 +174,10 @@ export default async function AdminAdLabPage({
         <section className="space-y-4" id="batch-list">
           {batches.map((batch) => (
             <article
-              className="panel block px-4 py-5 transition hover:-translate-y-0.5 hover:border-accent/40 hover:bg-panel-subtle sm:px-6 sm:py-6"
+              className="command-surface block px-4 py-5 transition hover:-translate-y-0.5 hover:border-[rgba(242,200,91,0.4)] hover:bg-surface-hover sm:px-6 sm:py-6"
               key={batch.id}
             >
-              <div className="grid gap-5 lg:grid-cols-[minmax(0,1.2fr)_0.7fr_0.7fr_0.75fr_0.75fr_0.75fr_220px] lg:items-center">
+              <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_0.7fr_0.85fr_0.55fr_0.7fr_0.65fr_200px] lg:items-center">
                 <div className="min-w-0">
                   <p className="truncate text-lg font-semibold text-ink">
                     {batch.name || "Imported Meta Report"}
@@ -223,12 +223,6 @@ export default async function AdminAdLabPage({
                   <p className="field-label">Clicks</p>
                   <p className="mt-2 text-sm font-semibold text-ink">
                     {formatNumber(batch.link_clicks)}
-                  </p>
-                </div>
-                <div>
-                  <p className="field-label">Linked Copy</p>
-                  <p className="mt-2 text-sm font-semibold text-ink">
-                    {formatNumber(batch.linked_copy_count)} / {formatNumber(batch.report_count)}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2">
