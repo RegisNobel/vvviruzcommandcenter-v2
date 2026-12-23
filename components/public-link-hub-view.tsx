@@ -59,17 +59,14 @@ export function PublicLinkHubView({
 
   if (!selectedRelease) {
     return (
-      <main className="public-conversion-shell">
+      <div className="public-conversion-shell">
         <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_top,rgba(201,163,71,0.16),transparent_36%),linear-gradient(180deg,rgba(5,6,9,0.92),rgba(9,11,15,1))]" />
         <div className="relative mx-auto flex max-w-[560px] justify-center">
           <section className="public-panel w-full px-6 py-10 text-center sm:px-8 sm:py-12">
-            <div className="public-eyebrow inline-flex rounded-full border border-[#c9a347]/28 bg-[#c9a347]/10 px-4 py-1 text-[#d7b663]">
-              {content.badge_text}
-            </div>
-            <p className="mt-6 text-sm leading-7 text-[#b2bac4]">{content.empty_state_text}</p>
+            <p className="text-sm leading-7 text-[#b2bac4]">{content.empty_state_text}</p>
           </section>
         </div>
-      </main>
+      </div>
     );
   }
 
@@ -108,7 +105,7 @@ export function PublicLinkHubView({
   const {coverArtAltText} = getPublicReleaseDiscoveryMetadata(selectedRelease);
 
   return (
-    <main className="public-conversion-shell">
+    <div className="public-conversion-shell">
       {hasCoverArt ? (
         <>
           <div className="pointer-events-none absolute inset-0 overflow-hidden">
@@ -132,11 +129,7 @@ export function PublicLinkHubView({
       <div className="relative mx-auto flex max-w-[560px] justify-center">
         <LinkPageAnalytics releaseId={selectedRelease.id} releaseTitle={selectedRelease.title} hubPath={hubPath} />
         <section className="public-panel w-full px-5 py-8 text-center sm:px-8 sm:py-10">
-          <div className="public-eyebrow inline-flex rounded-full border border-[#c9a347]/28 bg-[#c9a347]/10 px-4 py-1 text-[#d7b663]">
-              {content.badge_text}
-            </div>
-
-            <div className="mt-6 flex justify-center">
+            <div className="flex justify-center">
               {hasCoverArt ? (
                 <div className="public-art-stage relative h-44 w-44 overflow-hidden sm:h-52 sm:w-52">
                   <Image
@@ -203,6 +196,6 @@ export function PublicLinkHubView({
             </div>
         </section>
       </div>
-    </main>
+    </div>
   );
 }

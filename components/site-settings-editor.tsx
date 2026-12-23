@@ -1806,18 +1806,7 @@ export function SiteSettingsEditor({
             </p>
           </div>
 
-          <div className="mt-5 grid gap-5 md:grid-cols-3">
-            <label className="space-y-2">
-              <span className="field-label">Badge Text</span>
-              <input
-                className="field-input"
-                onChange={(event) =>
-                  updateSiteContent("links", "badge_text", event.target.value)
-                }
-                value={settings.site_content.links.badge_text}
-              />
-            </label>
-
+          <div className="mt-5 grid gap-5 md:grid-cols-2">
             <label className="space-y-2">
               <span className="field-label">Empty State Text</span>
               <input
