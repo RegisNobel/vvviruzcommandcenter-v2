@@ -91,6 +91,20 @@ export function normalizeCountryCode(value: string) {
   return value.trim().toUpperCase().replace(/[^A-Z]/g, "").slice(0, 2);
 }
 
+export function isLivePublishedArtistProfile(artistProfile: {
+  publishedVersionId: string | null;
+  publishedSlug: string;
+  pausedAt: Date | null;
+  archivedAt: Date | null;
+}): boolean {
+  return (
+    Boolean(artistProfile.publishedVersionId) &&
+    Boolean(artistProfile.publishedSlug.trim()) &&
+    artistProfile.pausedAt === null &&
+    artistProfile.archivedAt === null
+  );
+}
+
 export function getCountryFlagImageUrl(value: string) {
   const code = normalizeCountryCode(value);
   if (code.length !== 2) return "";

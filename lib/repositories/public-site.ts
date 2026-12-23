@@ -3,6 +3,7 @@ import {unstable_cache} from "next/cache";
 
 import {prisma} from "@/lib/db/prisma";
 import {toDateInputValue} from "@/lib/db/serialization";
+import {isLivePublishedArtistProfile} from "@/lib/artist-profiles";
 import {HOMEPAGE_PROJECT_LIMIT} from "@/lib/homepage-brand";
 import {
   evaluatePublicProjectEligibility,
@@ -32,9 +33,10 @@ type PublicReleaseModel = Prisma.ReleaseGetPayload<{
         artistProfile: {
           select: {
             displayName: true;
-            slug: true;
-            workflowStatus: true;
+            publishedSlug: true;
             publishedVersionId: true;
+            pausedAt: true;
+            archivedAt: true;
           };
         };
       };
@@ -116,9 +118,10 @@ const publicReleaseSelect = {
       artistProfile: {
         select: {
           displayName: true,
-          slug: true,
-          workflowStatus: true,
-          publishedVersionId: true
+          publishedSlug: true,
+          publishedVersionId: true,
+          pausedAt: true,
+          archivedAt: true
         }
       }
     },
@@ -199,16 +202,19 @@ async function toPublicRelease(release: PublicReleaseModel): Promise<PublicRelea
     primary_artist_profile_id: release.primaryArtistProfileId || "",
     collaborator: release.collaborator,
     collaborator_name: release.collaboratorName,
-    collaborator_profiles: release.artistCredits
-      .filter(
-        (credit) =>
-          credit.artistProfile.workflowStatus === "PUBLISHED" &&
-          Boolean(credit.artistProfile.publishedVersionId)
-      )
-      .map((credit) => ({
-        name: credit.artistProfile.displayName,
-        slug: credit.artistProfile.slug
-      })),
+    collaborator_profiles: Array.from(
+      new Map(
+        release.artistCredits
+          .filter((credit) => isLivePublishedArtistProfile(credit.artistProfile))
+          .map((credit) => [
+            credit.artistProfile.publishedSlug,
+            {
+              name: credit.artistProfile.displayName,
+              slug: credit.artistProfile.publishedSlug
+            }
+          ])
+      ).values()
+    ),
     release_date: toDateInputValue(release.releaseDate),
     type: release.type as ReleaseType,
     cover_art_path: rewriteAssetUrlToBlob(release.coverArtPath || release.coverArtUrl || "", blobOrigin),

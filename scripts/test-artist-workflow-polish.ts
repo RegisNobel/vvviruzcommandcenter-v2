@@ -11,7 +11,10 @@ import {
   readArtistIntakeForAdmin,
   saveArtistIntakeResponse
 } from "../lib/repositories/artist-intakes";
-import {getArtistFeaturedItemHref} from "../lib/artist-profiles";
+import {
+  getArtistFeaturedItemHref,
+  isLivePublishedArtistProfile
+} from "../lib/artist-profiles";
 import {
   createArtistPreviewVersion,
   linkAppearsOnArtistCredit,
@@ -103,6 +106,37 @@ try {
     links: []
   });
   const updatePreview = await createArtistPreviewVersion(profileId);
+  const profileDuringReview = await prisma.artistProfile.findUniqueOrThrow({
+    where: {id: profileId},
+    select: {
+      workflowStatus: true,
+      publishedVersionId: true,
+      publishedSlug: true,
+      pausedAt: true,
+      archivedAt: true
+    }
+  });
+  assert.equal(profileDuringReview.workflowStatus, "AWAITING_APPROVAL");
+  assert.equal(
+    isLivePublishedArtistProfile(profileDuringReview),
+    true,
+    "A published artist with a newer draft in review must still expose live collaborator links using publishedSlug."
+  );
+  assert.equal(profileDuringReview.publishedSlug, `workflow-polish-${runId}`);
+  assert.equal(
+    isLivePublishedArtistProfile({
+      ...profileDuringReview,
+      publishedVersionId: null
+    }),
+    false
+  );
+  assert.equal(
+    isLivePublishedArtistProfile({
+      ...profileDuringReview,
+      pausedAt: new Date()
+    }),
+    false
+  );
   assert(
     await readPublishedArtistProfile(`workflow-polish-${runId}`),
     "The published snapshot must remain live while an update is reviewed."

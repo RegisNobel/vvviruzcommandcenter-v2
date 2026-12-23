@@ -1,5 +1,6 @@
 import type {Prisma} from "@prisma/client";
 import {unstable_cache} from "next/cache";
+import {isLivePublishedArtistProfile} from "@/lib/artist-profiles";
 import {prisma} from "@/lib/db/prisma";
 import type {AppearsOnRecord} from "@/lib/types";
 import {createId} from "@/lib/utils";
@@ -14,9 +15,10 @@ type PublicAppearsOnModel = Prisma.AppearsOnGetPayload<{
         artistProfile: {
           select: {
             displayName: true;
-            slug: true;
-            workflowStatus: true;
+            publishedSlug: true;
             publishedVersionId: true;
+            pausedAt: true;
+            archivedAt: true;
           };
         };
       };
@@ -61,16 +63,12 @@ async function toAppearsOnRecord(
       ? Array.from(
           new Map(
             record.artistCredits
-              .filter(
-                (credit) =>
-                  credit.artistProfile.workflowStatus === "PUBLISHED" &&
-                  Boolean(credit.artistProfile.publishedVersionId)
-              )
+              .filter((credit) => isLivePublishedArtistProfile(credit.artistProfile))
               .map((credit) => [
-                credit.artistProfile.slug,
+                credit.artistProfile.publishedSlug,
                 {
                   name: credit.artistProfile.displayName,
-                  slug: credit.artistProfile.slug
+                  slug: credit.artistProfile.publishedSlug
                 }
               ])
           ).values()
@@ -200,9 +198,10 @@ const getCachedPublicAppearsOn = unstable_cache(
             artistProfile: {
               select: {
                 displayName: true,
-                slug: true,
-                workflowStatus: true,
-                publishedVersionId: true
+                publishedSlug: true,
+                publishedVersionId: true,
+                pausedAt: true,
+                archivedAt: true
               }
             }
           },
