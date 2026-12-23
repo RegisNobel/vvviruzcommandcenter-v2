@@ -61,6 +61,26 @@ export type ArtistLinkableReleaseOption = {
   isrc?: string;
 };
 
+export type ArtistProfileAppearsOnCredit = {
+  id: string;
+  appearsOnId: string;
+  title: string;
+  artists: string;
+  releaseDate: string;
+  isPublished: boolean;
+  spotifyUrl: string;
+  role: string;
+  displayOrder: number;
+};
+
+export type ArtistLinkableAppearsOnOption = {
+  id: string;
+  title: string;
+  artists: string;
+  releaseDate: string;
+  isPublished: boolean;
+};
+
 export function normalizeArtistThemeFamily(value: string): ArtistThemeFamily {
   return ARTIST_THEME_FAMILIES.some((theme) => theme.value === value)
     ? (value as ArtistThemeFamily)
@@ -226,6 +246,7 @@ export type ArtistProfileEditorRecord = ArtistProfileSnapshot & {
     } | null;
   } | null;
   releaseCredits: ArtistProfileReleaseCredit[];
+  appearsOnCredits: ArtistProfileAppearsOnCredit[];
   releaseOptions: Array<{
     id: string;
     title: string;

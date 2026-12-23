@@ -14,7 +14,9 @@ import {
 import {getArtistFeaturedItemHref} from "../lib/artist-profiles";
 import {
   createArtistPreviewVersion,
+  linkAppearsOnArtistCredit,
   linkReleaseArtistCredit,
+  listLinkableAppearsOnForArtist,
   listLinkableVvviruzReleasesForArtist,
   publishArtistProfile,
   readArtistPreviewByToken,
@@ -24,8 +26,10 @@ import {
   recordArtistProfileApproval,
   revokeArtistPreviewVersion,
   saveArtistProfile,
+  unlinkAppearsOnArtistCredit,
   unlinkReleaseArtistCredit
 } from "../lib/repositories/artist-profiles";
+import {saveAppearsOn} from "../lib/repositories/appears-on";
 import {createEmptyRelease} from "../lib/releases";
 import {saveRelease} from "../lib/repositories/releases";
 
@@ -33,6 +37,7 @@ const runId = crypto.randomUUID();
 const profileId = `workflow-polish-${runId}`;
 const sharedArtistId = `workflow-credit-artist-${runId}`;
 let sharedReleaseId = "";
+let sharedAppearsOnId = "";
 let convertedProfileId = "";
 let intakeId = "";
 
@@ -42,6 +47,9 @@ async function cleanup() {
   }
   if (sharedReleaseId) {
     await prisma.release.deleteMany({where: {id: sharedReleaseId}});
+  }
+  if (sharedAppearsOnId) {
+    await prisma.appearsOn.deleteMany({where: {id: sharedAppearsOnId}});
   }
   for (const id of [convertedProfileId, profileId, sharedArtistId].filter(Boolean)) {
     await prisma.artistProfile.deleteMany({where: {id}});
@@ -264,6 +272,51 @@ try {
   });
   const editorAfterUnlink = await readArtistProfileForAdmin(sharedArtistId);
   assert.equal(editorAfterUnlink?.releaseCredits.length, 0);
+
+  sharedAppearsOnId = await saveAppearsOn({
+    id: `workflow-appears-on-${runId}`,
+    title: `Appears On Feature ${runId.slice(0, 6)}`,
+    artists: "Credit Picker Artist, vvviruz",
+    cover_art_url: "https://example.com/appears-on.jpg",
+    spotify_url: "https://open.spotify.com/track/appears-on-test",
+    apple_music_url: "",
+    youtube_music_url: "",
+    youtube_url: "",
+    release_date: "2026-12-23",
+    is_published: true,
+    archived_at: null,
+    sort_order: 0
+  });
+  const linkableAppearsOn = await listLinkableAppearsOnForArtist();
+  assert(
+    linkableAppearsOn.some((entry) => entry.id === sharedAppearsOnId),
+    "Active Appears On track must appear in linkable options."
+  );
+  const linkedAppearsOn = await linkAppearsOnArtistCredit({
+    artistProfileId: sharedArtistId,
+    appearsOnId: sharedAppearsOnId,
+    role: "FEATURED"
+  });
+  assert.equal(linkedAppearsOn.alreadyLinked, false);
+  const duplicateAppearsOn = await linkAppearsOnArtistCredit({
+    artistProfileId: sharedArtistId,
+    appearsOnId: sharedAppearsOnId,
+    role: "FEATURED"
+  });
+  assert.equal(duplicateAppearsOn.alreadyLinked, true);
+  assert.equal(duplicateAppearsOn.id, linkedAppearsOn.id);
+  const editorAfterAppearsOnLink = await readArtistProfileForAdmin(sharedArtistId);
+  assert.equal(editorAfterAppearsOnLink?.appearsOnCredits.length, 1);
+  assert.equal(
+    editorAfterAppearsOnLink?.appearsOnCredits[0]?.appearsOnId,
+    sharedAppearsOnId
+  );
+  await unlinkAppearsOnArtistCredit({
+    artistProfileId: sharedArtistId,
+    creditId: linkedAppearsOn.id
+  });
+  const editorAfterAppearsOnUnlink = await readArtistProfileForAdmin(sharedArtistId);
+  assert.equal(editorAfterAppearsOnUnlink?.appearsOnCredits.length, 0);
 
   console.log("Artist workflow polish integration tests passed.");
 } finally {

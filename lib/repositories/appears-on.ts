@@ -7,6 +7,23 @@ import {PUBLIC_CACHE_TAGS} from "@/lib/public-cache-tags";
 import {getBlobOrigin, rewriteAssetUrlToBlob} from "@/lib/server/blob-origin";
 
 type AppearsOnModel = Prisma.AppearsOnGetPayload<{}>;
+type PublicAppearsOnModel = Prisma.AppearsOnGetPayload<{
+  include: {
+    artistCredits: {
+      select: {
+        artistProfile: {
+          select: {
+            displayName: true;
+            slug: true;
+            workflowStatus: true;
+            publishedVersionId: true;
+          };
+        };
+      };
+      orderBy: [{displayOrder: "asc"}];
+    };
+  };
+}>;
 const HTTP_PROTOCOLS = new Set(["http:", "https:"]);
 
 function safeHttpUrl(value: string, field: string) {
@@ -35,8 +52,30 @@ function optionalDate(value: string | null | undefined) {
   return parsed;
 }
 
-async function toAppearsOnRecord(record: AppearsOnModel): Promise<AppearsOnRecord> {
+async function toAppearsOnRecord(
+  record: AppearsOnModel | PublicAppearsOnModel
+): Promise<AppearsOnRecord> {
   const blobOrigin = await getBlobOrigin();
+  const collaboratorProfiles =
+    "artistCredits" in record
+      ? Array.from(
+          new Map(
+            record.artistCredits
+              .filter(
+                (credit) =>
+                  credit.artistProfile.workflowStatus === "PUBLISHED" &&
+                  Boolean(credit.artistProfile.publishedVersionId)
+              )
+              .map((credit) => [
+                credit.artistProfile.slug,
+                {
+                  name: credit.artistProfile.displayName,
+                  slug: credit.artistProfile.slug
+                }
+              ])
+          ).values()
+        )
+      : undefined;
   return {
     id: record.id,
     title: record.title,
@@ -50,6 +89,7 @@ async function toAppearsOnRecord(record: AppearsOnModel): Promise<AppearsOnRecor
     is_published: record.isPublished,
     archived_at: record.archivedAt?.toISOString() || null,
     sort_order: record.sortOrder,
+    ...(collaboratorProfiles ? {collaborator_profiles: collaboratorProfiles} : {}),
     created_at: record.createdAt.toISOString(),
     updated_at: record.updatedAt.toISOString()
   };
@@ -154,6 +194,21 @@ const getCachedPublicAppearsOn = unstable_cache(
   async () => {
     const records = await prisma.appearsOn.findMany({
       where: {isPublished: true, archivedAt: null},
+      include: {
+        artistCredits: {
+          select: {
+            artistProfile: {
+              select: {
+                displayName: true,
+                slug: true,
+                workflowStatus: true,
+                publishedVersionId: true
+              }
+            }
+          },
+          orderBy: [{displayOrder: "asc"}]
+        }
+      },
       orderBy: [
         {sortOrder: "asc"},
         {releaseDate: "desc"},
@@ -164,7 +219,7 @@ const getCachedPublicAppearsOn = unstable_cache(
   },
   ["public-appears-on"],
   {
-    tags: [PUBLIC_CACHE_TAGS.releases]
+    tags: [PUBLIC_CACHE_TAGS.releases, PUBLIC_CACHE_TAGS.artists]
   }
 );
 

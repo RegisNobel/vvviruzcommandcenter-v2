@@ -1120,6 +1120,7 @@ export type AppearsOnRecord = {
   is_published: boolean;
   archived_at: string | null;
   sort_order: number;
+  collaborator_profiles?: Array<{name: string; slug: string}>;
   created_at: string;
   updated_at: string;
 };

@@ -16,6 +16,7 @@ import {
 import {
   createArtistRelease,
   createArtistPreviewVersion,
+  linkAppearsOnArtistCredit,
   linkReleaseArtistCredit,
   promoteArtistHomepageItemToEditorial,
   publishArtistProfile,
@@ -23,6 +24,7 @@ import {
   revokeArtistPreviewVersion,
   saveArtistProfile,
   setArtistReleaseHomepagePlacement,
+  unlinkAppearsOnArtistCredit,
   unlinkReleaseArtistCredit,
   type ArtistReleaseHomepagePlacement,
   type PromoteArtistHomepageItemInput,
@@ -200,6 +202,45 @@ export async function unlinkReleaseArtistCreditAction(data: {
     return adminActionError(error, {
       context: "artists.credit.unlink",
       fallbackMessage: "The catalog credit could not be removed.",
+      exposeMessage: true
+    });
+  }
+}
+
+export async function linkAppearsOnArtistCreditAction(data: {
+  artistProfileId: string;
+  appearsOnId: string;
+  role?: string;
+}) {
+  try {
+    await requireAuthenticatedAdminSession();
+    const result = await linkAppearsOnArtistCredit(data);
+    refreshArtists();
+    revalidatePath(`/admin/artists/${data.artistProfileId}`);
+    return {ok: true as const, data: result};
+  } catch (error) {
+    return adminActionError(error, {
+      context: "artists.appears_on_credit.link",
+      fallbackMessage: "The Appears On credit could not be linked.",
+      exposeMessage: true
+    });
+  }
+}
+
+export async function unlinkAppearsOnArtistCreditAction(data: {
+  artistProfileId: string;
+  creditId: string;
+}) {
+  try {
+    await requireAuthenticatedAdminSession();
+    const result = await unlinkAppearsOnArtistCredit(data);
+    refreshArtists();
+    revalidatePath(`/admin/artists/${data.artistProfileId}`);
+    return {ok: true as const, data: result};
+  } catch (error) {
+    return adminActionError(error, {
+      context: "artists.appears_on_credit.unlink",
+      fallbackMessage: "The Appears On credit could not be removed.",
       exposeMessage: true
     });
   }

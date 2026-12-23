@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import {ExternalLink, Play} from "lucide-react";
+import {ArrowUpRight, ExternalLink, Play} from "lucide-react";
 
 import {formatPublicReleaseDate, normalizeExternalUrl} from "@/lib/public-utils";
 import type {AppearsOnRecord} from "@/lib/types";
@@ -118,6 +118,21 @@ export function PublicAppearsOnLibrary({
               <p className="truncate text-sm text-[#8d949d] mt-0.5">
                 {record.artists}
               </p>
+              {record.collaborator_profiles?.length ? (
+                <div className="flex flex-wrap gap-1.5 pt-0.5">
+                  {record.collaborator_profiles.map((profile) => (
+                    <Link
+                      aria-label={`Open ${profile.name} artist profile`}
+                      className="inline-flex max-w-full items-center gap-1 rounded-md border border-[#d8b95f]/35 bg-[#d8b95f]/10 px-2 py-0.5 text-[11px] font-semibold text-[#f0cd74] transition hover:border-[#f0cd74]/70 hover:bg-[#d8b95f]/20 hover:text-[#fff3c9]"
+                      href={`/artists/${profile.slug}`}
+                      key={profile.slug}
+                    >
+                      <span className="truncate">{profile.name}</span>
+                      <ArrowUpRight aria-hidden="true" className="shrink-0" size={11} strokeWidth={2.4} />
+                    </Link>
+                  ))}
+                </div>
+              ) : null}
               {record.release_date ? (
                 <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#6f7882]">
                   {formatPublicReleaseDate(record.release_date)}

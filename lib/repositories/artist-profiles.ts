@@ -13,6 +13,7 @@ import {
   normalizeArtistThemeFamily,
   normalizeCountryCode,
   type ArtistEditorialReleaseSnapshot,
+  type ArtistLinkableAppearsOnOption,
   type ArtistLinkableReleaseOption,
   type ArtistProfileEditorRecord,
   type ArtistProfileExpansionConfig,
@@ -90,6 +91,24 @@ const editorInclude = {
       role: true,
       displayOrder: true,
       release: {include: editorialReleaseInclude}
+    },
+    orderBy: [{displayOrder: "asc" as const}, {createdAt: "asc" as const}]
+  },
+  appearsOnCredits: {
+    select: {
+      id: true,
+      role: true,
+      displayOrder: true,
+      appearsOn: {
+        select: {
+          id: true,
+          title: true,
+          artists: true,
+          releaseDate: true,
+          isPublished: true,
+          spotifyUrl: true
+        }
+      }
     },
     orderBy: [{displayOrder: "asc" as const}, {createdAt: "asc" as const}]
   },
@@ -377,6 +396,17 @@ function toEditorRecord(
       role: credit.role,
       displayOrder: credit.displayOrder
     })),
+    appearsOnCredits: profile.appearsOnCredits.map((credit) => ({
+      id: credit.id,
+      appearsOnId: credit.appearsOn.id,
+      title: credit.appearsOn.title,
+      artists: credit.appearsOn.artists,
+      releaseDate: toDateInputValue(credit.appearsOn.releaseDate),
+      isPublished: credit.appearsOn.isPublished,
+      spotifyUrl: credit.appearsOn.spotifyUrl,
+      role: credit.role,
+      displayOrder: credit.displayOrder
+    })),
     releaseOptions: Array.from(releaseOptionsById.values()).map((release) => ({
       id: release.id,
       title: release.title,
@@ -533,6 +563,146 @@ export async function unlinkReleaseArtistCredit(input: {
     })
   ]);
   return {creditId: existing.id, releaseId: existing.releaseId};
+}
+
+export async function listLinkableAppearsOnForArtist(): Promise<
+  ArtistLinkableAppearsOnOption[]
+> {
+  const entries = await prisma.appearsOn.findMany({
+    where: {archivedAt: null},
+    orderBy: [
+      {isPublished: "desc"},
+      {sortOrder: "asc"},
+      {releaseDate: "desc"},
+      {title: "asc"}
+    ],
+    select: {
+      id: true,
+      title: true,
+      artists: true,
+      releaseDate: true,
+      isPublished: true
+    }
+  });
+
+  return entries.map((entry) => ({
+    id: entry.id,
+    title: entry.title,
+    artists: entry.artists,
+    releaseDate: toDateInputValue(entry.releaseDate),
+    isPublished: entry.isPublished
+  }));
+}
+
+export async function linkAppearsOnArtistCredit(input: {
+  artistProfileId: string;
+  appearsOnId: string;
+  role?: string;
+}) {
+  const artistProfileId = input.artistProfileId.trim();
+  const appearsOnId = input.appearsOnId.trim();
+  const role = normalizeArtistReleaseCreditRole(input.role || "FEATURED");
+
+  if (!artistProfileId || !appearsOnId) {
+    throw new Error("Choose an Appears On track before linking a credit.");
+  }
+
+  const [artist, appearsOn] = await Promise.all([
+    prisma.artistProfile.findUnique({
+      where: {id: artistProfileId},
+      select: {id: true}
+    }),
+    prisma.appearsOn.findUnique({
+      where: {id: appearsOnId},
+      select: {id: true, title: true, archivedAt: true}
+    })
+  ]);
+
+  if (!artist) throw new Error("Artist profile not found.");
+  if (!appearsOn || appearsOn.archivedAt) {
+    throw new Error("Appears On track not found or is archived.");
+  }
+
+  const now = new Date();
+  return prisma.$transaction(async (tx) => {
+    const existing = await tx.appearsOnArtistCredit.findUnique({
+      where: {
+        appearsOnId_artistProfileId_role: {
+          appearsOnId,
+          artistProfileId,
+          role
+        }
+      },
+      select: {id: true}
+    });
+    if (existing) {
+      return {
+        id: existing.id,
+        appearsOnId,
+        appearsOnTitle: appearsOn.title,
+        role,
+        alreadyLinked: true
+      };
+    }
+
+    const lastCredit = await tx.appearsOnArtistCredit.findFirst({
+      where: {artistProfileId},
+      orderBy: {displayOrder: "desc"},
+      select: {displayOrder: true}
+    });
+    const created = await tx.appearsOnArtistCredit.create({
+      data: {
+        id: createId(),
+        appearsOnId,
+        artistProfileId,
+        role,
+        displayOrder: (lastCredit?.displayOrder ?? -1) + 1,
+        createdAt: now,
+        updatedAt: now
+      },
+      select: {id: true}
+    });
+    await tx.artistProfile.update({
+      where: {id: artistProfileId},
+      data: {draftUpdatedAt: now, updatedAt: now}
+    });
+    return {
+      id: created.id,
+      appearsOnId,
+      appearsOnTitle: appearsOn.title,
+      role,
+      alreadyLinked: false
+    };
+  });
+}
+
+export async function unlinkAppearsOnArtistCredit(input: {
+  artistProfileId: string;
+  creditId: string;
+}) {
+  const artistProfileId = input.artistProfileId.trim();
+  const creditId = input.creditId.trim();
+  if (!artistProfileId || !creditId) {
+    throw new Error("Appears On credit identifier is required.");
+  }
+
+  const existing = await prisma.appearsOnArtistCredit.findFirst({
+    where: {id: creditId, artistProfileId},
+    select: {id: true, appearsOnId: true}
+  });
+  if (!existing) {
+    throw new Error("Linked Appears On credit not found.");
+  }
+
+  const now = new Date();
+  await prisma.$transaction([
+    prisma.appearsOnArtistCredit.delete({where: {id: existing.id}}),
+    prisma.artistProfile.update({
+      where: {id: artistProfileId},
+      data: {draftUpdatedAt: now, updatedAt: now}
+    })
+  ]);
+  return {creditId: existing.id, appearsOnId: existing.appearsOnId};
 }
 
 export async function listArtistProfiles() {

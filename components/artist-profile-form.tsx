@@ -9,15 +9,18 @@ import {
   approveArtistProfileAction,
   createArtistReleaseAction,
   createArtistPreviewAction,
+  linkAppearsOnArtistCreditAction,
   linkReleaseArtistCreditAction,
   promoteArtistHomepageItemToEditorialAction,
   publishArtistProfileAction,
   revokeArtistPreviewAction,
   saveArtistProfileAction,
+  unlinkAppearsOnArtistCreditAction,
   unlinkReleaseArtistCreditAction
 } from "@/app/admin/(protected)/artists/actions";
 import {ReleasePicker} from "@/components/release-picker";
 import type {
+  ArtistLinkableAppearsOnOption,
   ArtistLinkableReleaseOption,
   ArtistProfileEditorRecord,
   ArtistProfileExpansionConfig,
@@ -119,10 +122,12 @@ function initialDraft(record?: ArtistProfileEditorRecord): Draft {
 
 export function ArtistProfileForm({
   initialRecord,
-  linkableReleases = []
+  linkableReleases = [],
+  linkableAppearsOn = []
 }: {
   initialRecord?: ArtistProfileEditorRecord;
   linkableReleases?: ArtistLinkableReleaseOption[];
+  linkableAppearsOn?: ArtistLinkableAppearsOnOption[];
 }) {
   const router = useRouter();
   const [draft, setDraft] = useState(() => initialDraft(initialRecord));
@@ -133,6 +138,8 @@ export function ArtistProfileForm({
   const [uploadingImage, setUploadingImage] = useState("");
   const [selectedCreditReleaseId, setSelectedCreditReleaseId] = useState("");
   const [selectedCreditRole, setSelectedCreditRole] = useState("COLLABORATOR");
+  const [selectedAppearsOnId, setSelectedAppearsOnId] = useState("");
+  const [selectedAppearsOnRole, setSelectedAppearsOnRole] = useState("FEATURED");
   const latestVersion = initialRecord?.latestVersion;
 
   const update = <K extends keyof Draft>(key: K, value: Draft[K]) =>
@@ -287,6 +294,49 @@ export function ArtistProfileForm({
       return;
     }
     setMessage(`Removed linked credit for "${releaseTitle}".`);
+    router.refresh();
+  };
+
+  const linkAppearsOnCredit = async () => {
+    if (!initialRecord || !selectedAppearsOnId) return;
+    setBusy("link-appears-on");
+    setMessage("");
+    const result = await linkAppearsOnArtistCreditAction({
+      artistProfileId: initialRecord.artistProfileId,
+      appearsOnId: selectedAppearsOnId,
+      role: selectedAppearsOnRole
+    });
+    setBusy("");
+    if (!result.ok || !result.data) {
+      setMessage(
+        ("message" in result ? result.message : "") ||
+          "Unable to link that Appears On track."
+      );
+      return;
+    }
+    setSelectedAppearsOnId("");
+    setMessage(
+      result.data.alreadyLinked
+        ? `"${result.data.appearsOnTitle}" is already linked with that role.`
+        : `Linked Appears On credit for "${result.data.appearsOnTitle}".`
+    );
+    router.refresh();
+  };
+
+  const unlinkAppearsOnCredit = async (creditId: string, title: string) => {
+    if (!initialRecord) return;
+    setBusy(`unlink-appears-on-${creditId}`);
+    setMessage("");
+    const result = await unlinkAppearsOnArtistCreditAction({
+      artistProfileId: initialRecord.artistProfileId,
+      creditId
+    });
+    setBusy("");
+    if (!result.ok) {
+      setMessage(result.message || "Unable to remove the Appears On credit.");
+      return;
+    }
+    setMessage(`Removed Appears On credit for "${title}".`);
     router.refresh();
   };
 
@@ -607,6 +657,91 @@ export function ArtistProfileForm({
                 <p className="text-xs text-muted">
                   No vvviruz catalog credits linked yet. Link a collaboration above to enable it as
                   an internal editorial release.
+                </p>
+              )}
+            </div>
+          ) : null}
+          {initialRecord ? (
+            <div className="space-y-4 rounded-lg border border-edge bg-input p-4">
+              <div>
+                <p className="field-label">Linked Appears On credits</p>
+                <p className="mt-1 text-xs leading-5 text-muted">
+                  Connect external Appears On features (such as Festival, Something good, or Uh Huh)
+                  to this artist. Published artists automatically receive clickable profile badges on
+                  the public Appears On tab.
+                </p>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_170px_auto] sm:items-end">
+                <SelectField
+                  label="Appears On track"
+                  onChange={setSelectedAppearsOnId}
+                  options={[
+                    {label: "Select an Appears On track", value: ""},
+                    ...linkableAppearsOn.map((entry) => ({
+                      label: `${entry.title} (${entry.artists})${entry.isPublished ? "" : " · Draft"}`,
+                      value: entry.id
+                    }))
+                  ]}
+                  value={selectedAppearsOnId}
+                />
+                <SelectField
+                  label="Credit role"
+                  onChange={setSelectedAppearsOnRole}
+                  options={ARTIST_RELEASE_CREDIT_ROLES.map((role) => ({
+                    label: role.label,
+                    value: role.value
+                  }))}
+                  value={selectedAppearsOnRole}
+                />
+                <button
+                  className="action-button-secondary"
+                  disabled={Boolean(busy) || !selectedAppearsOnId}
+                  onClick={() => void linkAppearsOnCredit()}
+                  type="button"
+                >
+                  {busy === "link-appears-on" ? "Linking…" : "Link Appears On"}
+                </button>
+              </div>
+              {initialRecord.appearsOnCredits.length ? (
+                <div className="space-y-2">
+                  {initialRecord.appearsOnCredits.map((credit) => (
+                    <div
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-edge bg-surface px-4 py-3 text-sm"
+                      key={credit.id}
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-ink">{credit.title}</span>
+                          <span className="status-badge-neutral">{credit.role}</span>
+                          <span className="text-xs text-muted">
+                            {credit.isPublished ? "Published" : "Draft"}
+                            {credit.releaseDate ? ` · ${credit.releaseDate}` : ""}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-xs text-muted">{credit.artists}</p>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <Link
+                          className="text-xs font-semibold text-brand-primary hover:text-ink"
+                          href={`/admin/appears-on/${credit.appearsOnId}`}
+                        >
+                          Edit track →
+                        </Link>
+                        <button
+                          className="text-xs font-semibold text-muted hover:text-rose-300"
+                          disabled={Boolean(busy)}
+                          onClick={() => void unlinkAppearsOnCredit(credit.id, credit.title)}
+                          type="button"
+                        >
+                          {busy === `unlink-appears-on-${credit.id}` ? "Removing…" : "Remove"}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted">
+                  No Appears On credits linked yet.
                 </p>
               )}
             </div>
