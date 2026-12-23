@@ -12,6 +12,10 @@ const nextConfig = {
       {
         pathname: "/api/assets/**",
         search: ""
+      },
+      {
+        pathname: "/vvviruz-emblem.png",
+        search: ""
       }
     ],
     remotePatterns: [
