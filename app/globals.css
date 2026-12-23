@@ -3,6 +3,8 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: dark;
+
   /* Core Obsidian / Warm White / Signal Gold Palette (tuned for reading comfort) */
   --bg-app: #07080a;
   --bg-sidebar: #0b0d12;
@@ -155,6 +157,12 @@ select {
   font: inherit;
 }
 
+select option,
+select optgroup {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+}
+
 button {
   cursor: pointer;
 }
@@ -214,7 +222,8 @@ input[type="range"]::-moz-range-thumb {
     color: var(--text-muted);
   }
 
-  .field-input {
+  .field-input,
+  .form-input {
     @apply w-full border px-3.5 py-2.5 text-sm outline-none transition;
     border-color: var(--border-strong);
     border-radius: var(--radius-md);
@@ -223,11 +232,13 @@ input[type="range"]::-moz-range-thumb {
     color-scheme: dark;
   }
 
-  .field-input::placeholder {
+  .field-input::placeholder,
+  .form-input::placeholder {
     color: var(--text-disabled);
   }
 
-  .field-input:focus {
+  .field-input:focus,
+  .form-input:focus {
     border-color: var(--border-focus);
     box-shadow: 0 0 0 3px rgba(242, 200, 91, 0.14);
   }

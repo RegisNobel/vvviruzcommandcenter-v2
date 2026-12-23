@@ -325,9 +325,9 @@ export function RetentionDashboardView({data}: {data: RetentionDashboardData}) {
             </Link>
           </div>
           <form className="grid gap-3 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1.3fr)_150px_auto] md:items-end" method="get">
-            <label className="space-y-1.5">
-              <span className="field-label">Release</span>
-              <select className="form-input" defaultValue={data.selectedReleaseId ?? ""} name="releaseId">
+            <label className="block space-y-1.5">
+              <span className="field-label block">Release</span>
+              <select className="field-input" defaultValue={data.selectedReleaseId ?? ""} name="releaseId">
                 <option value="">Select release</option>
                 {data.releases.map((release) => (
                   <option key={release.id} value={release.id}>
@@ -336,9 +336,9 @@ export function RetentionDashboardView({data}: {data: RetentionDashboardData}) {
                 ))}
               </select>
             </label>
-            <label className="space-y-1.5">
-              <span className="field-label">Campaign</span>
-              <select className="form-input" defaultValue={data.selectedCampaignId ?? ""} name="campaignId">
+            <label className="block space-y-1.5">
+              <span className="field-label block">Campaign</span>
+              <select className="field-input" defaultValue={data.selectedCampaignId ?? ""} name="campaignId">
                 <option value="">{selectedRelease?.campaigns.length ? "Select campaign" : "No campaign"}</option>
                 {selectedRelease?.campaigns.map((campaign) => (
                   <option key={campaign.id} value={campaign.id}>
@@ -347,9 +347,9 @@ export function RetentionDashboardView({data}: {data: RetentionDashboardData}) {
                 ))}
               </select>
             </label>
-            <label className="space-y-1.5">
-              <span className="field-label">Chart range</span>
-              <select className="form-input" defaultValue={String(data.rangeDays)} name="range">
+            <label className="block space-y-1.5">
+              <span className="field-label block">Chart range</span>
+              <select className="field-input" defaultValue={String(data.rangeDays)} name="range">
                 <option value="180">180 days</option>
                 <option value="365">365 days</option>
                 <option value="1000">1,000 days</option>
@@ -381,30 +381,30 @@ export function RetentionDashboardView({data}: {data: RetentionDashboardData}) {
               {data.selectedReleaseId ? <input name="releaseId" type="hidden" value={data.selectedReleaseId} /> : null}
               {data.selectedCampaignId ? <input name="campaignId" type="hidden" value={data.selectedCampaignId} /> : null}
               <input name="range" type="hidden" value={data.rangeDays} />
-              <label className="space-y-1">
-                <span className="field-label">Status</span>
-                <select className="form-input" name="comparisonStatus">
+              <label className="block space-y-1">
+                <span className="field-label block">Status</span>
+                <select className="field-input" name="comparisonStatus">
                   <option value="">All</option>
                   {["VALID", "WARNING", "EXCLUDED", "INSUFFICIENT"].map((value) => <option key={value}>{value}</option>)}
                 </select>
               </label>
-              <label className="space-y-1">
-                <span className="field-label">Data confidence</span>
-                <select className="form-input" name="comparisonConfidence">
+              <label className="block space-y-1">
+                <span className="field-label block">Data confidence</span>
+                <select className="field-input" name="comparisonConfidence">
                   <option value="">All</option>
                   {["HIGH", "MODERATE", "LOW", "INSUFFICIENT"].map((value) => <option key={value}>{value}</option>)}
                 </select>
               </label>
-              <label className="space-y-1">
-                <span className="field-label">Release</span>
-                <select className="form-input" name="comparisonRelease">
+              <label className="block space-y-1">
+                <span className="field-label block">Release</span>
+                <select className="field-input" name="comparisonRelease">
                   <option value="">All</option>
                   {data.releases.map((release) => <option key={release.id} value={release.id}>{release.title}</option>)}
                 </select>
               </label>
-              <label className="space-y-1">
-                <span className="field-label">Campaign</span>
-                <select className="form-input" name="comparisonCampaign">
+              <label className="block space-y-1">
+                <span className="field-label block">Campaign</span>
+                <select className="field-input" name="comparisonCampaign">
                   <option value="">All</option>
                   {comparisonCampaigns.map((campaign) => (
                     <option key={campaign.id} value={campaign.id}>
@@ -413,13 +413,13 @@ export function RetentionDashboardView({data}: {data: RetentionDashboardData}) {
                   ))}
                 </select>
               </label>
-              <label className="space-y-1">
-                <span className="field-label">From</span>
-                <input className="form-input" name="comparisonDateFrom" type="date" />
+              <label className="block space-y-1">
+                <span className="field-label block">From</span>
+                <input className="field-input" name="comparisonDateFrom" type="date" />
               </label>
-              <label className="space-y-1">
-                <span className="field-label">To</span>
-                <input className="form-input" name="comparisonDateTo" type="date" />
+              <label className="block space-y-1">
+                <span className="field-label block">To</span>
+                <input className="field-input" name="comparisonDateTo" type="date" />
               </label>
               <div className="flex items-end sm:col-span-2">
                 <button className="action-button-secondary w-full justify-center text-xs" type="submit">Apply filters</button>
